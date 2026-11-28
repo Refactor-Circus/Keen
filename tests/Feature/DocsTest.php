@@ -8,14 +8,14 @@ function keenDocsFile(string $path): string
 }
 
 /**
- * The `## [Unreleased]` section of the CHANGELOG, up to the next release heading.
+ * The `## [v2.0.0]` section of the CHANGELOG, up to the next release heading.
  */
 function keenDocsUnreleased(): string
 {
     $changelog = keenDocsFile('CHANGELOG.md');
-    $start = strpos($changelog, '## [Unreleased]');
+    $start = strpos($changelog, '## [v2.0.0]');
 
-    expect($start)->not->toBeFalse('CHANGELOG.md has no ## [Unreleased] section');
+    expect($start)->not->toBeFalse('CHANGELOG.md has no ## [v2.0.0] section');
 
     $section = substr($changelog, (int) $start);
     $next = strpos($section, "\n## [", 1);
@@ -24,14 +24,14 @@ function keenDocsUnreleased(): string
 }
 
 /**
- * One `### {heading}` subsection of the unreleased CHANGELOG section.
+ * One `### {heading}` subsection of the v2.0.0 CHANGELOG section.
  */
 function keenDocsUnreleasedSubsection(string $heading): string
 {
     $section = keenDocsUnreleased();
     $start = strpos($section, "### {$heading}\n");
 
-    expect($start)->not->toBeFalse("CHANGELOG.md has no ### {$heading} under ## [Unreleased]");
+    expect($start)->not->toBeFalse("CHANGELOG.md has no ### {$heading} under ## [v2.0.0]");
 
     $subsection = substr($section, (int) $start);
     $next = strpos($subsection, "\n### ", 1);
@@ -116,7 +116,7 @@ it('keeps the ring master block in the agent instructions', function (string $pa
         ->toContain('<!-- ring-master:end -->');
 })->with(['CLAUDE.md', 'AGENTS.md']);
 
-it('has breaking, added and upgrading notes under unreleased in the changelog', function (): void {
+it('has breaking, added and upgrading notes under v2.0.0 in the changelog', function (): void {
     expect(keenDocsUnreleased())
         ->toContain("### Breaking\n")
         ->toContain("### Added\n")
