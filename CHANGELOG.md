@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v0.1.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...main)
+
+## [v2.0.0](https://github.com/Refactor-Circus/Keen/compare/v0.1.0...v2.0.0) - 2026-11-28
 
 ### Breaking
 
