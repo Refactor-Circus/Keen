@@ -1,6 +1,6 @@
 {
   "key": "keen",
-  "shared_api": "1.0",
+  "shared_api": "2.0",
   "root": "../../atrium",
   "inputs": [
     "src",
@@ -9,5 +9,5 @@
     "vite.config.ts",
     "pnpm-lock.yaml"
   ],
-  "hash": "0773b0d88622acd20585f1d73c461b63baf24992a6bdf8f1539821ee36a9d26c"
+  "hash": "c82cacd2d4b062f9ef7bc4288c7eb8569a8db408e8e3e22da874e77ab90b7c0e"
 }

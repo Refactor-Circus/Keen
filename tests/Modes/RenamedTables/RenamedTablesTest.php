@@ -62,6 +62,8 @@ it('lists, shows and records entries over the json api and mcp', function (): vo
     app(UpdateProductAction::class)->execute($product, ['name' => 'Sprocket', 'price' => 120]);
     $entry = Keen::record('invoice.paid')->on($product)->save();
 
+    $this->actingAs(user());
+
     $this->getJson('/api/keen/entries?source=app')->assertOk()->assertJsonPath('data.0.id', $entry->id);
     $this->getJson("/api/keen/entries/{$entry->id}")->assertOk()->assertJsonPath('data.action', 'invoice.paid');
     $this->postJson('/api/keen/entries', ['action' => 'invoice.void'])->assertCreated();

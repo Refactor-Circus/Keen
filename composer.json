@@ -20,8 +20,9 @@
     ],
     "require": {
         "php": "^8.5",
-        "refactor-circus/keystone": "^2.0",
-        "laravel/framework": "^13.35"
+        "refactor-circus/keystone": "^2.1",
+        "laravel/framework": "^13.35",
+        "laravel/passport": "^13.12"
     },
     "require-dev": {
         "dedoc/scramble": "^0.13.55",
@@ -127,7 +128,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "2.0.x-dev"
+            "dev-main": "2.1.x-dev"
         }
     },
     "config": {

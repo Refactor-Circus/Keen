@@ -48,6 +48,7 @@ declare global {
   const defineShortcuts: typeof import('@refactor-circus/atrium/ui').defineShortcuts
   const defineStore: typeof import('pinia').defineStore
   const effectScope: typeof import('vue').effectScope
+  const failedAtriumModules: typeof import('@refactor-circus/atrium').failedAtriumModules
   const getActivePinia: typeof import('pinia').getActivePinia
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
@@ -222,6 +223,7 @@ declare module 'vue' {
     readonly defineShortcuts: UnwrapRef<typeof import('@refactor-circus/atrium/ui')['defineShortcuts']>
     readonly defineStore: UnwrapRef<typeof import('pinia')['defineStore']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
+    readonly failedAtriumModules: UnwrapRef<typeof import('@refactor-circus/atrium')['failedAtriumModules']>
     readonly getActivePinia: UnwrapRef<typeof import('pinia')['getActivePinia']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
     readonly getCurrentScope: UnwrapRef<typeof import('vue')['getCurrentScope']>

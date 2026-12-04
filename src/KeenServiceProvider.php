@@ -6,6 +6,8 @@ namespace RefactorCircus\Keen;
 
 use RefactorCircus\Keen\Domains\DomainServiceProvider;
 use RefactorCircus\Keen\Mcp\KeenServer;
+use RefactorCircus\Keen\Support\Authorization\KeenAbilities;
+use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
@@ -29,6 +31,8 @@ class KeenServiceProvider extends PackageServiceProvider
 
     public function boot(): void
     {
+        KeenAbilities::define($this->app->make(Abilities::class));
+
         $this->registerPolicies();
         $this->registerNotFoundResponses();
         $this->registerMcpServer();

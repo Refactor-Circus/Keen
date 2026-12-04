@@ -62,9 +62,20 @@ return [
     |--------------------------------------------------------------------------
     |
     | With authorization on, the JSON API and the MCP tools act as the
-    | signed-in user and check the policies below. The bundled policy
-    | defers to a `viewAuditLog` or `recordAuditEvent` Gate ability when the
-    | application defines one, and lets anyone signed in through otherwise.
+    | signed-in user and check the policies below. The bundled policy asks
+    | the abilities in `abilities` of the role store (Guardian), or of the
+    | Gate without one, which denies an ability nobody defined:
+    |
+    | - `view`: read the whole log (default `keen.entries.view`).
+    | - `view_personal_data`: see entries' IP addresses and user agents
+    |   (default `keen.entries.view-personal-data`).
+    | - `record`: record events through the API and MCP (default
+    |   `keen.entries.record`).
+    | - `history`: the Gate ability asked per source (Keystone's
+    |   `viewAuditLog`, which every package's history endpoint asks too);
+    |   whoever it allows for a source reads that source's entries. Null
+    |   stops asking it.
+    |
     | People may always read entries they made or that are about them.
     |
     | `policies` is the policy the Gate uses for each Keen model. Point a model
@@ -75,6 +86,13 @@ return [
 
     'authorization' => false,
 
+    'abilities' => [
+        'view' => 'keen.entries.view',
+        'view_personal_data' => 'keen.entries.view-personal-data',
+        'record' => 'keen.entries.record',
+        'history' => 'viewAuditLog',
+    ],
+
     'policies' => [
         AuditEntryModel::class => AuditEntryPolicy::class,
     ],
@@ -83,25 +101,43 @@ return [
     |--------------------------------------------------------------------------
     | JSON API
     |--------------------------------------------------------------------------
+    |
+    | The JSON API (`keen.entries.*`, `keen.packages.index`) is served under
+    | `prefix` behind `middleware`. Every route needs a signed-in user: the
+    | default guard is Laravel Passport's `auth:api`, so install Passport
+    | (`php artisan passport:install`, the `api` guard on the `passport`
+    | driver in config/auth.php, `HasApiTokens` on the user model). A page
+    | running Passport's CreateFreshApiToken signs its calls in with the
+    | `laravel_token` cookie; scripts send a Passport access token. To keep
+    | another guard, replace `auth:api` here (`['api', 'auth:sanctum']`).
+    | Removing the guard leaves the log open to anyone who reaches the
+    | routes.
+    |
     */
 
     'routes' => [
         'enabled' => true,
         'prefix' => 'api/keen',
-        'middleware' => ['api'],
+        'middleware' => ['api', 'auth:api'],
     ],
 
     /*
     |--------------------------------------------------------------------------
     | MCP
     |--------------------------------------------------------------------------
+    |
+    | web:   Serve Keen's MCP server over HTTP at `route`, behind `middleware`
+    |        (Passport's `auth:api` by default, as the JSON API; replace it
+    |        to keep another guard). Off by default.
+    | local: Serve it over stdio as `php artisan mcp:start {handle}`.
+    |
     */
 
     'mcp' => [
         'web' => [
             'enabled' => false,
             'route' => 'mcp/keen',
-            'middleware' => ['api'],
+            'middleware' => ['api', 'auth:api'],
         ],
         'local' => [
             'enabled' => false,

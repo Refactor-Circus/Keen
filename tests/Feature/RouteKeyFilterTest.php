@@ -66,7 +66,7 @@ it('resolves a morph alias through the morph map', function (): void {
 });
 
 it('matches an unknown type or record as given, as before', function (): void {
-    $this->postJson('/api/keen/entries', ['action' => 'invoice.paid', 'subject_type' => 'invoice', 'subject_id' => 'INV-1'])->assertCreated();
+    $this->actingAs(user())->postJson('/api/keen/entries', ['action' => 'invoice.paid', 'subject_type' => 'invoice', 'subject_id' => 'INV-1'])->assertCreated();
 
     expect(routeKeyActions(['subject_type' => 'invoice', 'subject_id' => 'INV-1']))->toBe(['invoice.paid'])
         ->and(routeKeyActions(['scope_type' => OrganizationModel::class, 'scope_id' => 'nobody']))->toBe([])
@@ -74,6 +74,8 @@ it('matches an unknown type or record as given, as before', function (): void {
 });
 
 it('answers the history section and activity tab queries over the json api', function (): void {
+    $this->actingAs(user());
+
     $this->getJson('/api/keen/entries?'.http_build_query(['source' => 'app', 'scope_type' => OrganizationModel::class, 'scope_id' => 'w78504']))
         ->assertOk()
         ->assertJsonCount(2, 'data')
