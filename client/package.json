@@ -1,6 +1,6 @@
 {
   "name": "@refactor-circus/keen-client",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Typed fetch client for Keen's JSON API, generated from openapi.json.",
   "license": "MIT",
   "repository": {

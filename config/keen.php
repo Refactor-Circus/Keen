@@ -83,25 +83,43 @@ return [
     |--------------------------------------------------------------------------
     | JSON API
     |--------------------------------------------------------------------------
+    |
+    | The JSON API (`keen.entries.*`, `keen.packages.index`) is served under
+    | `prefix` behind `middleware`. Every route needs a signed-in user: the
+    | default guard is Laravel Passport's `auth:api`, so install Passport
+    | (`php artisan passport:install`, the `api` guard on the `passport`
+    | driver in config/auth.php, `HasApiTokens` on the user model). A page
+    | running Passport's CreateFreshApiToken signs its calls in with the
+    | `laravel_token` cookie; scripts send a Passport access token. To keep
+    | another guard, replace `auth:api` here (`['api', 'auth:sanctum']`).
+    | Removing the guard leaves the log open to anyone who reaches the
+    | routes.
+    |
     */
 
     'routes' => [
         'enabled' => true,
         'prefix' => 'api/keen',
-        'middleware' => ['api'],
+        'middleware' => ['api', 'auth:api'],
     ],
 
     /*
     |--------------------------------------------------------------------------
     | MCP
     |--------------------------------------------------------------------------
+    |
+    | web:   Serve Keen's MCP server over HTTP at `route`, behind `middleware`
+    |        (Passport's `auth:api` by default, as the JSON API; replace it
+    |        to keep another guard). Off by default.
+    | local: Serve it over stdio as `php artisan mcp:start {handle}`.
+    |
     */
 
     'mcp' => [
         'web' => [
             'enabled' => false,
             'route' => 'mcp/keen',
-            'middleware' => ['api'],
+            'middleware' => ['api', 'auth:api'],
         ],
         'local' => [
             'enabled' => false,

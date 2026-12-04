@@ -91,7 +91,7 @@ it('documents the openapi document and the typescript client in the readme', fun
         ->toContain('## OpenAPI and TypeScript client')
         ->toContain('openapi.json')
         ->toContain('@refactor-circus/keen-client')
-        ->toContain('#v2.0.0')
+        ->toContain('#v2.1.0')
         ->toContain('createKeenClient({ baseUrl')
         ->toContain('client:generate');
 });

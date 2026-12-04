@@ -17,6 +17,8 @@ use RefactorCircus\Keystone\Audit\Data\AuditFilter;
 it('lists, shows and records entries over the json api', function (): void {
     $entry = Keen::record('invoice.paid')->with(['amount' => 1])->save();
 
+    $this->actingAs(user());
+
     $this->getJson('/api/keen/entries?source=app')
         ->assertOk()
         ->assertJsonPath('data.0.action', 'invoice.paid');

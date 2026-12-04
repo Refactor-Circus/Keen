@@ -18,8 +18,17 @@ Install Keen and every action of every suite package (Atrium, Cortex, Impex, Pen
 
 ```bash
 composer require refactor-circus/keen
+php artisan passport:install
 php artisan migrate
 ```
+
+Keen's JSON API and MCP route are signed in through [Laravel Passport](https://laravel.com/docs/passport), which Keen requires: their default middleware is `['api', 'auth:api']`. Finish Passport's install as its docs say:
+
+1. `php artisan passport:install` writes the keys and the OAuth tables;
+2. give the `api` guard the `passport` driver in `config/auth.php`: `'api' => ['driver' => 'passport', 'provider' => 'users']`;
+3. add `Laravel\Passport\HasApiTokens` (and the `OAuthenticatable` contract) to your user model.
+
+Atrium 2.1's page runs Passport's `CreateFreshApiToken`, so Keen's Atrium module calls the API with Passport's `laravel_token` cookie and nothing more to configure. Scripts and other origins send a Passport access token in the `Authorization` header. To keep another guard, set it in a published config: `'middleware' => ['api', 'auth:sanctum']` under `keen.routes` (and `keen.mcp.web`).
 
 Publish the config to change it:
 
@@ -69,7 +78,7 @@ A package of the suite recording one of its own events adds `->source('polycart'
 | JSON API (`keen.routes`) | `GET api/keen/entries`, `GET api/keen/entries/{id}`, `GET api/keen/packages` | `POST api/keen/entries` |
 | MCP (`keen.mcp`) | `list-audit-entries-tool`, `show-audit-entry-tool`, `list-audited-packages-tool` | `record-audit-event-tool` |
 
-The JSON API's routes are `keen.entries.index`, `keen.entries.show`, `keen.entries.store` and `keen.packages.index`, under `keen.routes.prefix` (`api/keen` by default) with the `keen.routes.middleware` (`['api']`).
+The JSON API's routes are `keen.entries.index`, `keen.entries.show`, `keen.entries.store` and `keen.packages.index`, under `keen.routes.prefix` (`api/keen` by default) with the `keen.routes.middleware` (`['api', 'auth:api']`, see "Installation").
 
 Filters: `source` (a package key or `app`), `action` (exact, or a prefix ending in `.`), `subject_type` + `subject_id`, `actor_type` + `actor_id`, `scope_type` + `scope_id`, `since`, `until`. With its type, `subject_id` or `scope_id` may be the record's route key (such as an organization's slug, which Atrium screens pass) or its key: Keen looks the type's model up by route key, then matches the key entries store; an unknown type or record is matched as given. Listings are cursor paginated: pass `per_page` (up to 100) and the previous page's next cursor (`meta.next_cursor`) as `cursor`.
 
@@ -86,18 +95,18 @@ Filters: `source` (a package key or `app`), `action` (exact, or a prefix ending 
 }
 ```
 
-A package is listed while it is registered with refactor-circus/keystone, its auditing is on (`{key}.audit.enabled`) and its history rule lets the caller read it. Keen itself and the application's `app` source are never listed. The list is sorted by label, then key, and is not paginated. With `keen.authorization` on, a guest gets 401.
+A package is listed while it is registered with refactor-circus/keystone, its auditing is on (`{key}.audit.enabled`) and its history rule lets the caller read it. Keen itself and the application's `app` source are never listed. The list is sorted by label, then key, and is not paginated. A guest gets 401 from `auth:api`, and from Keen too once `keen.authorization` is on.
 
 The MCP tool `list-audited-packages-tool` answers the same items as structured content. Each package's own entries come from its `GET {package prefix}/history` endpoint and `list-{package}-history-tool` tool, or from `GET {prefix}/entries?source={key}`.
 
 ## OpenAPI and TypeScript client
 
-`openapi.json`, at the root of the repository, describes the JSON API as an OpenAPI 3.1 document (`info.version` `2.0.0`). Its paths (`/entries`, `/entries/{entry}`, `/packages`) are relative to a server ending in `/api/keen`, so point your tools at your own `keen.routes.prefix` URL.
+`openapi.json`, at the root of the repository, describes the JSON API as an OpenAPI 3.1 document (`info.version` `2.1.0`). Its paths (`/entries`, `/entries/{entry}`, `/packages`) are relative to a server ending in `/api/keen`, so point your tools at your own `keen.routes.prefix` URL.
 
 `client/` holds `@refactor-circus/keen-client`, a typed [openapi-fetch](https://openapi-ts.dev/openapi-fetch/) client generated from that document. It is not published to a registry: install it as a git dependency on the release tag. npm can't install a subfolder of a git repository, so use pnpm with its `path:` option:
 
 ```bash
-pnpm add "@refactor-circus/keen-client@github:Refactor-Circus/Keen#v2.0.0&path:/client"
+pnpm add "@refactor-circus/keen-client@github:Refactor-Circus/Keen#v2.1.0&path:/client"
 ```
 
 The package ships its built `dist/`, so it needs no build step. Create a client with the URL of your `keen.routes.prefix`; it assumes no prefix of its own:
@@ -125,7 +134,7 @@ It exports `openapi.json` with Scramble against the Testbench workbench, runs `n
 
 ## Authorization
 
-**Security note.** By default `keen.routes.enabled` is on and `keen.authorization` is off, so a fresh install serves the whole log, and records events, for anyone who reaches the `api` middleware. Turn `keen.authorization` on, put the routes behind your own authentication middleware (`keen.routes.middleware`), or turn the routes off before you deploy.
+**Security note.** By default `keen.routes.enabled` is on and `keen.authorization` is off, so a fresh install serves the whole log, and records events, for anyone signed in through Passport's `auth:api`. Turn `keen.authorization` on to restrict who may read and record, or turn the routes off. If you replace `auth:api` in `keen.routes.middleware`, keep an authentication middleware there: without one the log is open to anyone who reaches the routes.
 
 With `keen.authorization` on, every surface acts as the signed-in user and asks the policy in `keen.policies`. The bundled policy defers to Gate abilities when your application defines them:
 
@@ -187,9 +196,11 @@ composer test
 
 `composer test` runs static analysis, the formatting check, type coverage and the Pest suite. It needs no Node: its OpenAPI test compares a fresh Scramble export with the committed `openapi.json`, and `client/openapi.sha256` with that file. Run `composer client:generate` when it asks you to.
 
+In your own application's tests, sign in to the `api` guard before calling Keen's API: `$this->actingAs($user, 'api')`, or `Passport::actingAs($user)` for a user with `HasApiTokens`.
+
 ## The Atrium module
 
-The module's Vue sources live in `atrium/` (not part of the Composer archive); the built `dist/atrium/` is committed, so hosts never run Node. After changing it, rebuild with pnpm and commit both:
+The module's Vue sources live in `atrium/` (not part of the Composer archive); the built `dist/atrium/` is committed, so hosts never run Node. It is built against Atrium 2.1's SDK (shared API `2.0`, recorded in `dist/atrium/build.json`), so it needs Atrium 2.1: Atrium 2.0 refuses it. After changing it, rebuild with pnpm and commit both:
 
 ```bash
 cd atrium

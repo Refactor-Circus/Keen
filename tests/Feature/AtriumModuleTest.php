@@ -97,6 +97,6 @@ it('was built from the module sources as they are now', function (): void {
 
     expect($root)->toBe(realpath(dirname(__DIR__, 2).'/atrium'))
         ->and($info['key'])->toBe('keen')
-        ->and($info['shared_api'])->toBe('1.0')
+        ->and($info['shared_api'])->toBe('2.0')
         ->and(atriumSourcesHash((string) $root, $info['inputs']))->toBe($info['hash'], 'The Atrium module build is older than its sources: run `pnpm build` in atrium/ and commit dist/atrium.');
 });

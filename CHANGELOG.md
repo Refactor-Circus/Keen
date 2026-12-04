@@ -1,6 +1,29 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...main)
+
+## [v2.1.0](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...v2.1.0) - Unreleased
+
+Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the shared module API to `2.0`) and signs its API in through Laravel Passport. Keen's Atrium module is rebuilt against the 2.1 SDK, and Keen's JSON API and MCP route move to Passport's `auth:api` by default, so the Atrium page's Passport cookie reaches them.
+
+### Breaking
+
+- Keen's Atrium module is built against Atrium 2.1's SDK: `dist/atrium/build.json` records `shared_api` `2.0`. It needs Atrium 2.1, and Atrium 2.0 refuses to load it (the rest of Atrium still loads).
+- The JSON API's default middleware, `keen.routes.middleware`, changes from `['api']` to `['api', 'auth:api']`, and the MCP route's, `keen.mcp.web.middleware`, from `['api']` to `['api', 'auth:api']`. Guests now get 401 even with `keen.authorization` off, and callers must be signed in to the `api` guard through Passport (the Atrium 2.1 page's `laravel_token` cookie, or an access token).
+- Keen requires `laravel/passport` (`^13.12`).
+- `refactor-circus/keystone` is required at `^2.1`.
+
+### Upgrading to v2.1.0
+
+1. Upgrade Atrium to 2.1 at the same time: `composer require refactor-circus/keen:^2.1 refactor-circus/atrium:^2.1`.
+2. Install Passport: `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`), and add `HasApiTokens` (and the `OAuthenticatable` contract) to your user model.
+3. A published `config/keen.php` keeps its v2.0 `['api']`: change `routes.middleware` (and `mcp.web.middleware`) to `['api', 'auth:api']`, or republish with `php artisan vendor:publish --tag=keen-config --force`. To keep another guard, set it there instead (`['api', 'auth:sanctum']`).
+4. Tests that call Keen's API sign in to the `api` guard: `actingAs($user, 'api')` or `Passport::actingAs($user)`.
+
+### Changed
+
+- The OpenAPI document (`info.version` `2.1.0`) and `@refactor-circus/keen-client` (`2.1.0`) describe the 401 answer every route can now give; install the client from `#v2.1.0`.
+- `composer.json`'s branch alias is `2.1.x-dev`.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Keen/compare/v0.1.0...v2.0.0) - 2026-11-28
 

@@ -11,7 +11,7 @@ metadata:
 
 # Keen
 
-Use this skill when a Laravel application uses `refactor-circus/keen`, the audit log of the Refactor Circus package suite. Keen is a JSON API plus MCP tools with no Blade screens; Atrium v2 is the optional UI. Keen ships its own Atrium front-end module (JS only, prebuilt in `dist/atrium/`, declared in `composer.json` `extra.atrium`), which Atrium v2 loads; it is configured under Atrium's `atrium.integrations.keen` keys.
+Use this skill when a Laravel application uses `refactor-circus/keen`, the audit log of the Refactor Circus package suite. Keen is a JSON API plus MCP tools with no Blade screens; Atrium v2 is the optional UI. Keen ships its own Atrium front-end module (JS only, prebuilt in `dist/atrium/`, declared in `composer.json` `extra.atrium`), which Atrium 2.1 or later loads (it is built for shared API `2.0`; Atrium 2.0 refuses it); it is configured under Atrium's `atrium.integrations.keen` keys.
 
 ## What Keen records on its own
 
@@ -31,7 +31,7 @@ Action names are dotted and lower case. Application entries always have source `
 ## Read history
 
 - JSON (prefix `keen.routes.prefix`, default `api/keen`): `GET api/keen/entries` (filters `source`, `action`, `subject_type`, `subject_id`, `actor_type`, `actor_id`, `scope_type`, `scope_id`, `since`, `until`, `cursor`, `per_page`), `GET api/keen/entries/{id}`, `POST api/keen/entries`.
-- Audited packages: `GET api/keen/packages` (route `keen.packages.index`) answers `{"data": [{"key", "label"}]}`, the registered packages that audit and whose history rule lets the caller read them, sorted by label then key; never `keen` or `app`. Use it to build a per-package History nav. With `keen.authorization` on, a guest gets 401.
+- Audited packages: `GET api/keen/packages` (route `keen.packages.index`) answers `{"data": [{"key", "label"}]}`, the registered packages that audit and whose history rule lets the caller read them, sorted by label then key; never `keen` or `app`. Use it to build a per-package History nav. A guest gets 401 from `auth:api`, and from Keen too once `keen.authorization` is on.
 - MCP: `list-audit-entries-tool`, `show-audit-entry-tool`, `record-audit-event-tool`, `list-audited-packages-tool`. Each declares an output schema; entries come under `data`, and listings carry `meta.next_cursor` to pass back as `cursor`.
 - Actions take Data objects: `ListAuditEntriesAction` a `ListAuditEntriesData`, `RecordAuditEventAction` a `RecordAuditEventData` (`RefactorCircus\Keen\Domains\Audit\Data`). Build them with `XData::from($input)` for untrusted input (validates) or `new XData(...)`; prefer `Keen::record()` for the application's own events. `ListAuditedPackagesAction::execute($viewer)` takes no Data.
 - Per package: `GET {package prefix}/history` and `list-{package}-history-tool`.
@@ -40,13 +40,13 @@ Action names are dotted and lower case. Application entries always have source `
 ## OpenAPI and TypeScript client
 
 - `openapi.json` (repository root) is the OpenAPI 3.1 document of the JSON API, exported by Scramble against the Testbench workbench. Paths are relative to a server ending in `/api/keen`.
-- `@refactor-circus/keen-client` (`client/`) is generated from it. Install it as a git dependency on the release tag (pnpm: `github:Refactor-Circus/Keen#v2.0.0&path:/client`; npm can't install a subfolder), then `createKeenClient({ baseUrl: 'https://app.test/api/keen' })` and call `GET('/entries')`, `GET('/packages')`. Types: `KeenClient`, `paths`, `components`, `AuditEntry`, `AuditedPackage`.
+- `@refactor-circus/keen-client` (`client/`) is generated from it. Install it as a git dependency on the release tag (pnpm: `github:Refactor-Circus/Keen#v2.1.0&path:/client`; npm can't install a subfolder), then `createKeenClient({ baseUrl: 'https://app.test/api/keen' })` and call `GET('/entries')`, `GET('/packages')`. Types: `KeenClient`, `paths`, `components`, `AuditEntry`, `AuditedPackage`.
 - After changing a route, request rule or resource, run `composer client:generate` (needs Node): it exports `openapi.json`, runs `npm --prefix client ci` and `npm --prefix client run generate`, and writes `client/openapi.sha256`. Commit all of it.
 - The staleness test (`tests/Feature/OpenApiTest.php`, in `composer test`, no Node needed) fails when a fresh export differs from `openapi.json` or `client/openapi.sha256` doesn't match it; the `client` CI job fails when the regenerated client differs.
 
 ## Authorization
 
-`keen.authorization` is off by default while the JSON API is on, so anyone who reaches the `api` middleware can read and record; turn it on (or guard `keen.routes.middleware`) before deploying. With `keen.authorization` on, define `viewAuditLog` (receives the source) and `recordAuditEvent` Gate abilities to restrict reading and recording. People always see entries they made or that are about them. To replace the rules, point `AuditEntryModel` at your own policy class in `keen.policies`.
+Keen requires `laravel/passport`: `keen.routes.middleware` and `keen.mcp.web.middleware` default to `['api', 'auth:api']`. Install Passport (`php artisan passport:install`, the `api` guard on the `passport` driver in `config/auth.php`, `HasApiTokens` on the user model). Atrium 2.1's page signs the module's calls in with Passport's `laravel_token` cookie; scripts send a Passport access token. To keep another guard, replace `auth:api` in those middleware keys (`['api', 'auth:sanctum']`). In tests, sign in to the `api` guard (`actingAs($user, 'api')` or `Passport::actingAs($user)`). `keen.authorization` is off by default, so anyone signed in can read and record; turn it on before deploying. With `keen.authorization` on, define `viewAuditLog` (receives the source) and `recordAuditEvent` Gate abilities to restrict reading and recording. People always see entries they made or that are about them. To replace the rules, point `AuditEntryModel` at your own policy class in `keen.policies`.
 
 ## Tables
 
