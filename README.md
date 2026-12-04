@@ -136,14 +136,30 @@ It exports `openapi.json` with Scramble against the Testbench workbench, runs `n
 
 **Security note.** By default `keen.routes.enabled` is on and `keen.authorization` is off, so a fresh install serves the whole log, and records events, for anyone signed in through Passport's `auth:api`. Turn `keen.authorization` on to restrict who may read and record, or turn the routes off. If you replace `auth:api` in `keen.routes.middleware`, keep an authentication middleware there: without one the log is open to anyone who reaches the routes.
 
-With `keen.authorization` on, every surface acts as the signed-in user and asks the policy in `keen.policies`. The bundled policy defers to Gate abilities when your application defines them:
+With `keen.authorization` on, every surface acts as the signed-in user and asks the policy in `keen.policies`. The bundled policy checks Keen's abilities through Keystone's `Permissions`: a role store such as Guardian answers them, and without one the Gate does, so an ability nobody defined is denied.
+
+### Permissions
+
+| Ability | Allows | Granted to |
+| --- | --- | --- |
+| `keen.entries.view` | Read the whole audit log, from every source (`GET entries`, `GET entries/{id}`, `list-audit-entries-tool`, `show-audit-entry-tool`). | `admin` |
+| `keen.entries.view-personal-data` | See entries' `ip` and `user_agent`. | `admin` |
+| `keen.entries.record` | Record events (`POST entries`, `record-audit-event-tool`). | `admin` |
+
+"Granted to" is the built-in role a role store seeds with the ability. The log is append-only, so there is no delete ability (pruning is the `keen:prune` command); `member` gets none, because members read the entries that concern them without one. Everyone may always read the entries they made or that are about them, without `ip` and `user_agent` unless they hold `keen.entries.view-personal-data`.
+
+Reading also follows each source's history rule: whoever the Gate's `viewAuditLog` ability (Keystone's `History::ABILITY`, which every package's history endpoint and tool asks too) allows for a source reads that source's entries in Keen. It receives the source key, or null for the whole log, and only an application or package definition (Roster defines it as `roster.audit.view` when you do not) or a `Gate::before` allows it.
+
+With Guardian, run `php artisan guardian:sync-permissions` to create the permissions and grant them to your roles. Without a role store, define them on the Gate:
 
 ```php
-Gate::define('viewAuditLog', fn (User $user, ?string $source) => $user->isAuditor());
-Gate::define('recordAuditEvent', fn (User $user) => $user->isAdmin());
+Gate::define('keen.entries.view', fn (User $user) => $user->isAuditor());
+Gate::define('keen.entries.view-personal-data', fn (User $user) => $user->isAuditor());
+Gate::define('keen.entries.record', fn (User $user) => $user->isAdmin());
+Gate::define('viewAuditLog', fn (User $user, ?string $source) => $source !== null && $user->owns($source));
 ```
 
-Without them anyone signed in may read and record. People may always read the entries they made or that are about them, and IP addresses and user agents are shown only to those who may read the whole log. The same `viewAuditLog` ability guards every package's history endpoint and tool.
+`keen.abilities` names the ability each check asks (`view`, `view_personal_data`, `record`, and `history` for the per-source Gate ability; null turns that one off), so you can point them at abilities you already have.
 
 To change the rules outright, point the model at a policy of your own in `keen.policies` (extending the bundled one, or not):
 

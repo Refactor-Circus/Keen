@@ -12,6 +12,7 @@ Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the 
 - The JSON API's default middleware, `keen.routes.middleware`, changes from `['api']` to `['api', 'auth:api']`, and the MCP route's, `keen.mcp.web.middleware`, from `['api']` to `['api', 'auth:api']`. Guests now get 401 even with `keen.authorization` off, and callers must be signed in to the `api` guard through Passport (the Atrium 2.1 page's `laravel_token` cookie, or an access token).
 - Keen requires `laravel/passport` (`^13.12`).
 - `refactor-circus/keystone` is required at `^2.1`.
+- With `keen.authorization` on, the bundled `AuditEntryPolicy` no longer lets everyone signed in read the whole log and record events while the `viewAuditLog` and `recordAuditEvent` Gate abilities are undefined. It asks Keen's own abilities (`keen.entries.view`, `keen.entries.view-personal-data`, `keen.entries.record`, named in the new `keen.abilities` config) of the role store, or of the Gate without one, which denies an ability nobody defined. People still read the entries they made or that are about them, and a defined `viewAuditLog` still lets people read the sources it allows. IP addresses and user agents now need `keen.entries.view-personal-data` (before: whoever `viewAuditLog` allowed). `recordAuditEvent` is no longer asked, and `AuditEntryPolicy::RECORD_ABILITY` is gone.
 
 ### Upgrading to v2.1.0
 
@@ -19,6 +20,12 @@ Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the 
 2. Install Passport: `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`), and add `HasApiTokens` (and the `OAuthenticatable` contract) to your user model.
 3. A published `config/keen.php` keeps its v2.0 `['api']`: change `routes.middleware` (and `mcp.web.middleware`) to `['api', 'auth:api']`, or republish with `php artisan vendor:publish --tag=keen-config --force`. To keep another guard, set it there instead (`['api', 'auth:sanctum']`).
 4. Tests that call Keen's API sign in to the `api` guard: `actingAs($user, 'api')` or `Passport::actingAs($user)`.
+5. If `keen.authorization` is on, grant the new abilities. With Guardian, run `php artisan guardian:sync-permissions`, then grant `keen.entries.view`, `keen.entries.view-personal-data` and `keen.entries.record` to the existing roles that need them (new built-in `admin` roles get all three). Without a role store, define them on the Gate (`Gate::define('keen.entries.view', ...)`), or point `keen.abilities.*` at abilities you already define. An application that defined `recordAuditEvent` sets `keen.abilities.record` to `'recordAuditEvent'` to keep it.
+
+### Added
+
+- `KeenAbilities` (`RefactorCircus\Keen\Support\Authorization`) defines `keen.entries.view`, `keen.entries.view-personal-data` and `keen.entries.record` in Keystone's `Abilities` registry, granted to the built-in `admin` role, so a role store can list, seed and grant them. The README's new Permissions table lists them.
+- `keen.abilities` config: the ability names the bundled policy asks (`view`, `view_personal_data`, `record`) and the per-source Gate ability (`history`, default `viewAuditLog`; null stops asking it).
 
 ### Changed
 
