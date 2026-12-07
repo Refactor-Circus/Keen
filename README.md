@@ -78,6 +78,18 @@ A package of the suite recording one of its own events adds `->source('polycart'
 | JSON API (`keen.routes`) | `GET api/keen/entries`, `GET api/keen/entries/{id}`, `GET api/keen/packages` | `POST api/keen/entries` |
 | MCP (`keen.mcp`) | `list-audit-entries-tool`, `show-audit-entry-tool`, `list-audited-packages-tool` | `record-audit-event-tool` |
 
+Both surfaces are on by default. The shared sections of `config/keen.php` follow the suite's pattern:
+
+| Key | Default | Env |
+|---|---|---|
+| `keen.routes.enabled` | `true` | `KEEN_ROUTES_ENABLED` |
+| `keen.mcp.web.enabled` (served at `mcp/keen`, behind `['api', 'auth:api']`) | `true` | `KEEN_MCP_WEB_ENABLED` |
+| `keen.mcp.local.enabled` (`php artisan mcp:start keen`) | `true` only while `APP_ENV=local` | `KEEN_MCP_LOCAL_ENABLED` |
+| `keen.authorization.enabled` | `true` | `KEEN_AUTHORIZATION_ENABLED` |
+| `keen.cortex.enabled` | `true` | `KEEN_CORTEX_ENABLED` |
+
+The JSON API and web MCP run behind Passport's `auth:api` by default; whatever guard you use, keep an authentication middleware in `keen.routes.middleware` and `keen.mcp.web.middleware`. The top-level `keen.enabled` still turns recording off.
+
 The JSON API's routes are `keen.entries.index`, `keen.entries.show`, `keen.entries.store` and `keen.packages.index`, under `keen.routes.prefix` (`api/keen` by default) with the `keen.routes.middleware` (`['api', 'auth:api']`, see "Installation").
 
 Filters: `source` (a package key or `app`), `action` (exact, or a prefix ending in `.`), `subject_type` + `subject_id`, `actor_type` + `actor_id`, `scope_type` + `scope_id`, `since`, `until`. With its type, `subject_id` or `scope_id` may be the record's route key (such as an organization's slug, which Atrium screens pass) or its key: Keen looks the type's model up by route key, then matches the key entries store; an unknown type or record is matched as given. Listings are cursor paginated: pass `per_page` (up to 100) and the previous page's next cursor (`meta.next_cursor`) as `cursor`.
@@ -95,7 +107,7 @@ Filters: `source` (a package key or `app`), `action` (exact, or a prefix ending 
 }
 ```
 
-A package is listed while it is registered with refactor-circus/keystone, its auditing is on (`{key}.audit.enabled`) and its history rule lets the caller read it. Keen itself and the application's `app` source are never listed. The list is sorted by label, then key, and is not paginated. A guest gets 401 from `auth:api`, and from Keen too once `keen.authorization` is on.
+A package is listed while it is registered with refactor-circus/keystone, its auditing is on (`{key}.audit.enabled`) and its history rule lets the caller read it. Keen itself and the application's `app` source are never listed. The list is sorted by label, then key, and is not paginated. A guest gets 401 from `auth:api`, and from Keen too while `keen.authorization.enabled` is on (the default).
 
 The MCP tool `list-audited-packages-tool` answers the same items as structured content. Each package's own entries come from its `GET {package prefix}/history` endpoint and `list-{package}-history-tool` tool, or from `GET {prefix}/entries?source={key}`.
 
@@ -134,9 +146,17 @@ It exports `openapi.json` with Scramble against the Testbench workbench, runs `n
 
 ## Authorization
 
-**Security note.** By default `keen.routes.enabled` is on and `keen.authorization` is off, so a fresh install serves the whole log, and records events, for anyone signed in through Passport's `auth:api`. Turn `keen.authorization` on to restrict who may read and record, or turn the routes off. If you replace `auth:api` in `keen.routes.middleware`, keep an authentication middleware there: without one the log is open to anyone who reaches the routes.
+**Security note.** By default `keen.routes.enabled` is on and `keen.authorization.enabled` is on, so a fresh install serves the log to people signed in through Passport's `auth:api`, and each of them reads only what Keen's policy allows. Turning `keen.authorization.enabled` off (`KEEN_AUTHORIZATION_ENABLED=false`) lets every signed-in caller read the whole log, personal data included, and record events; authentication from the route middleware still applies. If you replace `auth:api` in `keen.routes.middleware` or `keen.mcp.web.middleware`, keep an authentication middleware there: without one the log is open to anyone who reaches the routes.
 
-With `keen.authorization` on, every surface acts as the signed-in user and asks the policy in `keen.policies`. The bundled policy checks Keen's abilities through Keystone's `Permissions`: a role store such as Guardian answers them, and without one the Gate does, so an ability nobody defined is denied.
+```php
+'authorization' => [
+    'enabled' => filter_var(env('KEEN_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+],
+```
+
+A config published from v2.0 with a plain `'authorization' => false` is still read (as off); change it to the array above.
+
+With `keen.authorization.enabled` on, every surface acts as the signed-in user and asks the policy in `keen.policies`. The bundled policy checks Keen's abilities through Keystone's `Permissions`: a role store such as Guardian answers them, and without one the Gate does, so an ability nobody defined is denied.
 
 ### Permissions
 

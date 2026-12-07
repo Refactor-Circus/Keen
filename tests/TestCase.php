@@ -61,7 +61,9 @@ abstract class TestCase extends Orchestra
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('shop', ['routes' => ['enabled' => true, 'prefix' => 'shop', 'middleware' => ['api']]]);
+        // The Shop fixture stands for a host package that leaves authorization
+        // off, so its history answers whoever reaches its routes.
+        $app['config']->set('shop', ['routes' => ['enabled' => true, 'prefix' => 'shop', 'middleware' => ['api']], 'authorization' => ['enabled' => false]]);
 
         // Passport's install: the API's `auth:api` guard on the `passport`
         // driver, and the keys `passport:keys` would write.

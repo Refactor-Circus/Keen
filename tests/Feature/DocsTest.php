@@ -98,8 +98,9 @@ it('documents the openapi document and the typescript client in the readme', fun
 
 it('keeps the security note on the default api in the readme', function (): void {
     expect(keenDocsFile('README.md'))
-        ->toContain('`keen.authorization` is off')
-        ->toContain('`keen.routes.enabled` is on');
+        ->toContain('`keen.authorization.enabled` is on')
+        ->toContain('`keen.routes.enabled` is on')
+        ->toContain('keep an authentication middleware');
 });
 
 it('describes the packages endpoint, the client workflow and the staleness test to agents', function (string $path): void {

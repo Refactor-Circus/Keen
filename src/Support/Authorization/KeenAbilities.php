@@ -11,7 +11,7 @@ use RefactorCircus\Keystone\Authorization\Abilities;
  * `KeenServiceProvider::boot()`, so a role store can list and grant them.
  *
  * `AuditEntryPolicy` asks them (by the names in `keen.abilities`) once
- * `keen.authorization` is on. The built-in `admin` role gets all three: the
+ * `keen.authorization.enabled` is on (the default). The built-in `admin` role gets all three: the
  * log is append-only, so Keen has no destructive ability (pruning is the
  * console's `keen:prune`). The `member` role gets none: members read only the
  * entries they made or that are about them, which needs no ability.

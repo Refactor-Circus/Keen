@@ -21,6 +21,7 @@ use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Models\ProductModel;
  */
 
 beforeEach(function (): void {
+    config()->set('keen.authorization.enabled', false);
     $this->org = OrganizationModel::query()->create(['name' => 'Acme', 'slug' => 'w78504']);
     $this->product = ProductModel::query()->create(['name' => 'Cog']);
     $other = OrganizationModel::query()->create(['name' => 'Other', 'slug' => 'other']);

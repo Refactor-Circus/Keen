@@ -17,7 +17,7 @@ it('lists the audited packages by key and label', function (): void {
 });
 
 it('answers guests 401 once authorization is on', function (): void {
-    config()->set('keen.authorization', true);
+    config()->set('keen.authorization.enabled', true);
 
     $this->getJson(route('keen.packages.index'))->assertUnauthorized();
 });

@@ -27,7 +27,7 @@ it('guards the json api with passport\'s auth:api by default', function (): void
 });
 
 it('answers guests 401 even with authorization off', function (): void {
-    expect(config('keen.authorization'))->toBeFalse();
+    config()->set('keen.authorization.enabled', false);
 
     $this->getJson('/api/keen/entries')->assertUnauthorized();
     $this->postJson('/api/keen/entries', ['action' => 'invoice.void'])->assertUnauthorized();
@@ -38,9 +38,7 @@ it('lets a user signed in to the api guard through', function (): void {
     $this->actingAs(user(), 'api')->getJson('/api/keen/entries')->assertOk();
 });
 
-it('guards the mcp route with auth:api once it is on', function (): void {
-    $this->rebootWith(['keen.mcp.web.enabled' => true]);
-
+it('guards the mcp route, on by default, with auth:api', function (): void {
     $this->postJson('/mcp/keen', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertUnauthorized();
 });
 

@@ -19,7 +19,7 @@ it('registers the policies from the config', function (): void {
 });
 
 it('uses a policy swapped in the config', function (): void {
-    config()->set('keen.authorization', true);
+    config()->set('keen.authorization.enabled', true);
     config()->set('keen.policies.'.AuditEntryModel::class, ReadOnlyAuditPolicy::class);
 
     // Register the policies again, as the provider does on boot.
@@ -38,7 +38,7 @@ it('uses a policy swapped in the config', function (): void {
 
 describe('the bundled policy', function (): void {
     beforeEach(function (): void {
-        config()->set('keen.authorization', true);
+        config()->set('keen.authorization.enabled', true);
     });
 
     it('lets nobody read the whole log, see personal data or record without an ability', function (): void {

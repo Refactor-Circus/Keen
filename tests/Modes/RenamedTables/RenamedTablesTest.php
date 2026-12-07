@@ -58,6 +58,7 @@ it('records another package\'s actions and prunes the renamed log', function ():
 });
 
 it('lists, shows and records entries over the json api and mcp', function (): void {
+    config()->set('keen.authorization.enabled', false);
     $product = ProductModel::query()->create(['name' => 'Cog', 'price' => 100]);
     app(UpdateProductAction::class)->execute($product, ['name' => 'Sprocket', 'price' => 120]);
     $entry = Keen::record('invoice.paid')->on($product)->save();

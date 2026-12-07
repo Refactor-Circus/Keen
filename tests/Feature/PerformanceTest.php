@@ -131,7 +131,7 @@ it('checks the chain without building a model per entry', function (): void {
 });
 
 it('asks whether people may see personal data once per source, not once per entry', function (): void {
-    config()->set('keen.authorization', true);
+    config()->set('keen.authorization.enabled', true);
     $asked = 0;
     Gate::define('keen.entries.view', fn (User $user): bool => true);
     Gate::define('keen.entries.view-personal-data', function (User $user) use (&$asked): bool {
