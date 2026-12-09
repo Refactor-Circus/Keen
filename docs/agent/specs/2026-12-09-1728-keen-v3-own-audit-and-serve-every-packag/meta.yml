@@ -1,0 +1,12 @@
+id: 2026-12-09-1728-keen-v3-own-audit-and-serve-every-packag
+title: "Keen v3: own audit and serve every package's history"
+status: written
+created: '2026-12-09 17:28'
+release: v3.0.0
+ticket: { provider: github, key: "#14", url: https://github.com/Refactor-Circus/Keen/issues/14 }
+blocked_by: [Keystone/2026-12-09-1718-keystone-v3-keep-only-generic-helpers]
+blocks: [Cortex v3]
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: a5b675396232
