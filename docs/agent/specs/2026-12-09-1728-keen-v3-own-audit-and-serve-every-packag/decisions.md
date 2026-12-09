@@ -53,3 +53,9 @@
 - Rationale: user chose the recommended option.
 - Date: 2026-12-09
 - Raised by: shaping
+
+## D-010: Whole-history reads when the package's authorization is off?
+- Choice: No shortcut: reading a package's whole history always needs a registered rule, `viewAuditLog` or Keen's `view` ability. The authorization-off shortcut remains only for per-record reads that follow the subject's policy.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: spec review
