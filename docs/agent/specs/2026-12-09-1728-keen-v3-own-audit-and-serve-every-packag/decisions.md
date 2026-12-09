@@ -1,0 +1,55 @@
+# Decisions
+
+## D-001: Who may read a package's whole history when it registers no rule?
+- Choice: Keen's `view` ability (`keen.entries.view` / `viewAuditLog`); stricter than 2.1 and breaking.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-002: Where do the moved HTTP/MCP history classes live?
+- Choice: `Domains/Audit/{Http,Mcp}`; the public seams stay at `Keen\Audit\…`.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-003: Where do per-package history rules live?
+- Choice: `Keen` delegates to a final `Audit\HistoryRules` singleton.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-004: Per-package history opt-out?
+- Choice: `keen.history.except` plus the package's `{key}.audit.enabled`.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-005: Which packages get history?
+- Choice: Every registered package except `keen`.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-006: `NullAuditTrail`?
+- Choice: Moved, left unbound.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-007: History tool description?
+- Choice: Keen's tool overrides `description()` with `McpHooks::descriptionFor($this, $historyPackage)`.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-008: History wire format?
+- Choice: 2.1's `{data, next_cursor}` with `AuditEntry::toArray()`.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
+
+## D-009: History ability name?
+- Choice: Read from `keen.abilities.history`.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: shaping
