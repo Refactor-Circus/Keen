@@ -65,3 +65,9 @@
 - Rationale: user chose the recommended option.
 - Date: 2026-12-09
 - Raised by: build
+
+## D-012: The history requests persist through History::page() instead of one action. Keep that?
+- Choice: Keep it as the spec designs it (matches 2.1); recorded in standards-feedback.md.
+- Rationale: user chose the recommended option; a read-only audit page needs no write transaction or event pair.
+- Date: 2026-12-09
+- Raised by: review round 1 (standards)
