@@ -27,7 +27,9 @@ abstract class TestCase extends Orchestra
     /**
      * Keen with Passport, whose `auth:api` guards its JSON API and MCP route
      * by default, and laravel/mcp, between two other packages of the suite:
-     * Billing registers before Keen, Shop after.
+     * Billing registers before Keen, Shop after. laravel/mcp is suggest-only,
+     * so its provider is left out where it is not installed (the CI lane
+     * that runs `BootWithoutMcpTest` removes it).
      *
      * @return array<int, class-string>
      */
@@ -35,7 +37,7 @@ abstract class TestCase extends Orchestra
     {
         return [
             PassportServiceProvider::class,
-            McpServiceProvider::class,
+            ...(class_exists(McpServiceProvider::class) ? [McpServiceProvider::class] : []),
             BillingServiceProvider::class,
             KeenServiceProvider::class,
             ShopServiceProvider::class,

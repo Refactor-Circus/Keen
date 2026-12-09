@@ -14,11 +14,14 @@ use RefactorCircus\Keen\Domains\Audit\Console\Commands\ImportRosterAuditCommand;
 use RefactorCircus\Keen\Domains\Audit\Console\Commands\PruneAuditCommand;
 use RefactorCircus\Keen\Domains\Audit\Console\Commands\VerifyAuditCommand;
 use RefactorCircus\Keen\Domains\Audit\Http\Controllers\HistoryController;
+use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
 use RefactorCircus\Keen\Domains\Audit\Services\AuditLog;
 use RefactorCircus\Keen\Domains\Audit\Services\AuditRecorder;
 use RefactorCircus\Keen\Domains\Audit\Services\KeenAuditTrail;
+use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
+use RefactorCircus\Keystone\Mcp\McpHooks;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\ServiceProvider;
@@ -78,6 +81,10 @@ class AuditServiceProvider extends ServiceProvider
      * (`{key}.history.index`), in that package's own route group: the
      * packages registered so far and each one registered later. The
      * switches are read here, once, so a route cache freezes them.
+     *
+     * Add `list-{key}-history-tool` to every other package's MCP server.
+     * Its switches and `Keen::audits()` are read on every `createContext()`
+     * and the tool is built anew each time, so nothing outlives a request.
      */
     private function registerHistory(): void
     {
@@ -92,6 +99,12 @@ class AuditServiceProvider extends ServiceProvider
                 Route::get('history', HistoryController::class)->name('history.index')->defaults('package', $key);
             }, $package);
         });
+
+        $this->app->make(McpHooks::class)->tools(
+            fn (Package $package): array => $this->servesHistory($package, 'mcp') && $this->app->make(Keen::class)->audits($package)
+                ? [new ListHistoryTool($package)]
+                : [],
+        );
     }
 
     /**

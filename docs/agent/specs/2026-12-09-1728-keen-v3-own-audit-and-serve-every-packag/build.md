@@ -63,3 +63,33 @@ The one failure is `tests/Modes/RenamedTables/RenamedTablesTest.php` ("lists, sh
 - Outside the group's file list: `tests/Feature/RemovedSurfacesTest.php`. Its exact `array_keys(config('keen'))` list gains `history` between `tables` and `routes`, which criterion 18 requires. Its `keen.*` route list is unchanged.
 - Billing keeps `audit.enabled` off. Otherwise it would join the exact package lists asserted in `AuditedPackagesActionsTest`, `Http/AuditedPackagesTest` and `Mcp/ListAuditedPackagesToolTest`, which are outside this group's files. Its route is still served and answers 404 `Auditing is turned off for this package.`, which `HistoryRouteTest` asserts.
 - `StoredClassNamesTest` derives the Keystone 2.x names from Keen's class names instead of writing them out. The criterion 2 source scan in `tests/ArchTest.php` would otherwise flag the file.
+
+## Group 3
+
+**Files.**
+- `src/Domains/Audit/Mcp/Requests/ListHistoryMcpRequest.php`: final, on Keystone's `Mcp\Requests\Request`. It uses `History::rules()` and authorizes with `History::allows($this->package(), $this->user(), $this->all())`. `handle()` answers the error `No audit log is available.` while the trail is unavailable, then `Auditing is turned off for this package.` while `Keen::audits()` is false. Otherwise it answers `structuredCollection(AuditEntry::toArray()…, ['next_cursor' => …])`. The tool names the package through `forPackage()`.
+- `src/Domains/Audit/Mcp/Tools/ListHistoryTool.php`: final, on Keystone's `Mcp\Tool`, built with `__construct(Package $history)`.
+  - `name()` is `list-{key}-history-tool`.
+  - `description()` is `McpHooks::descriptionFor($this, $this->history)`, else the literal of criterion 15. A throwing callback is reported and the literal kept, as Keystone's `Tool::description()` does.
+  - `handle()` is `forPackage($this->history)->persist()`. `package()` returns `$this->history`.
+  - The input and output schemas are 2.1's.
+- `src/Domains/Audit/AuditServiceProvider.php`: `registerHistory()` also registers `McpHooks::tools(fn (Package) => servesHistory($package, 'mcp') && Keen::audits($package) ? [new ListHistoryTool($package)] : [])`. It caches nothing: each `createContext()` reads the switches and builds a new tool.
+- `tests/Fixtures/Shop/Mcp/ShopServer.php` (tools listed directly), `tests/Fixtures/Shop/Mcp/SearchShopServer.php` (`[ToolSearch::class => self::TOOLS]`) and `tests/Fixtures/Shop/Mcp/Tools/PingShopTool.php`.
+- `tests/Fixtures/Shop/ShopServiceProvider.php`: declares `->server(ShopServer::class)`. It does not call `registerMcpServer()`, because the tests reach the servers directly.
+- `.github/workflows/tests.yml`: a new `without-mcp` job. It installs, runs `composer remove --dev laravel/mcp`, fails if `laravel/mcp` is still installed, and runs `vendor/bin/pest tests/Feature/BootWithoutMcpTest.php`.
+- Tests:
+  - `tests/Feature/Mcp/HistoryToolTest.php` covers criteria 9b/D-010, 13, 14 and 15.
+  - `tests/Feature/BootWithoutMcpTest.php` covers criterion 17. It boots and resolves `McpHooks` and `Keen` without resolving an MCP server, and asserts that the CI lane exists.
+
+**Tests.**
+- `composer test:unit` passes 322 of 322.
+- `composer lint:check` passes.
+- `composer analyse` passes.
+- `composer test:types` is at 100%.
+- The no-MCP lane was checked locally with a prepended autoloader that hides every `Laravel\Mcp` class. `BootWithoutMcpTest` passes that way. Before the `TestCase` change below, it failed with `Class "Laravel\Mcp\Server\McpServiceProvider" not found`.
+
+**Deviations.**
+- Outside the group's file list: `tests/TestCase.php`. `getPackageProviders()` now lists `McpServiceProvider` only when the class exists. Without this, no Feature test can boot in the lane that removes laravel/mcp. Pest binds `TestCase` to `tests/Feature`, so the test file cannot pick another test case.
+- Criterion 14's "turned off" case: Keen no longer lists the tool while `shop.audit.enabled` is off. The test therefore gives `ShopServer` a directly built `ListHistoryTool` through its own `McpHooks::tools()` callback, then calls it with `McpTools::call`.
+- Criterion 15's description case: the test's callback answers only for package `shop` and a `ListHistoryTool`. A callback keyed on the package alone would also change the Shop's own `ping-shop-tool`. The test asserts that Billing's history tool, `ping-shop-tool` and every Keen tool keep their descriptions, and that the history tool is asked with `shop` while Keen's tools are asked with `keen`.
+- The tool-search case calls `search_tools`, laravel/mcp's name for the tool-search tool, through a real `tools/call` on `SearchShopServer`.
