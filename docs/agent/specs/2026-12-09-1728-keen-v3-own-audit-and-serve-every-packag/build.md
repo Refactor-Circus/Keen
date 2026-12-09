@@ -39,3 +39,27 @@ There was no lock file and no merge or rebase in progress.
 The one failure is `tests/Modes/RenamedTables/RenamedTablesTest.php` ("lists, shows and records entries over the json api and mcp"). At line 72, `/shop/history` answers 404 because no route serves it until group 2 adds `{key}.history.index` (task 2.4). Group 1 cannot fix this inside its scope, so task 1.8 stays unticked.
 
 **Deviations.** Two test files outside the group's list were edited, as listed above.
+
+## Group 2
+
+**Files.**
+- `config/keen.php`: a new `history` section (`enabled` from `KEEN_HISTORY_ENABLED`, boolean-coerced; `routes`, `mcp`, `except`), placed after `tables` and before `routes`. Its banner names each key, `{key}.audit.enabled`, the authentication middleware each package's `routes.middleware` must keep (`auth:api`) and the `route:cache` re-run. The `cortex` section stays. The `abilities.history` note in the Authorization banner no longer calls `viewAuditLog` Keystone's.
+- `src/Domains/Audit/Http/Controllers/HistoryController.php`: final and invokable; returns `$request->persist()`.
+- `src/Domains/Audit/Http/Requests/ListHistoryRequest.php`: final, on Keystone's `Http\Requests\Request`. `package()` reads the route's `package` default through `PackageRegistry::get()`, `rules()` is `History::rules()`, and `authorize()` is `History::allows($this->package(), $this->user(), $this->all())`. `persist()` answers 404 `No audit log is available.` while the trail is unavailable, then 404 `Auditing is turned off for this package.` while `Keen::audits()` is false, else `History::page()->toArray()`.
+- `src/Domains/Audit/AuditServiceProvider.php`: `boot()` calls `registerHistory()`. It runs `PackageRegistry::each()` and calls `loadApiRoutesFrom(closure, $package)` with `Route::get('history', HistoryController::class)->name('history.index')->defaults('package', $key)`. `servesHistory($package, $surface)` refuses Keen's own key and checks `keen.history.enabled` and `keen.history.{surface}` through Keen's `Package::flag()` (default true). A package listed in `keen.history.except` is refused; a non-array `except` reads as none. Group 3 reuses the `$surface` argument for `mcp`.
+- `tests/Fixtures/Billing/BillingServiceProvider.php`: the second fixture package.
+- `tests/TestCase.php`: registers `BillingServiceProvider` before `KeenServiceProvider`, so one package registers before Keen and Shop registers after. Billing's config has prefix `billing`, middleware `['api', 'auth:api']` (Shop has `['api']`) and `audit.enabled` false.
+- Tests: `tests/Feature/Http/HistoryRouteTest.php` (criteria 9b/D-010, 10, 11, 12, 26), `tests/Feature/HistoryConfigTest.php` (criterion 18) and `tests/Feature/StoredClassNamesTest.php` (criterion 25).
+- `tests/Feature/ConfigPatternTest.php` and `tests/Feature/HistoryTest.php` are unchanged. `ConfigPatternTest` passes against Keystone v3's `ConfigShape`, and group 1 already covered criteria 9/9a/D-010 at the `History` level.
+
+**Tests.**
+- `composer test:unit` passes 290 of 290. This includes `tests/Modes/RenamedTables/RenamedTablesTest.php`, which group 1 left failing (D-011). Its per-record `/shop/history` read now passes through the authorization-off shortcut (Shop's authorization is off and `ProductModel` has no policy), so group 1's task 1.8 is now met too.
+- `composer lint:check` passes.
+- `composer analyse` passes.
+- `composer test:types` is at 100%.
+- Criterion 25 holds: no stored column and no decoded cursor names a moved class under either namespace, so `UPGRADE.md` needs no data upgrade step.
+
+**Deviations.**
+- Outside the group's file list: `tests/Feature/RemovedSurfacesTest.php`. Its exact `array_keys(config('keen'))` list gains `history` between `tables` and `routes`, which criterion 18 requires. Its `keen.*` route list is unchanged.
+- Billing keeps `audit.enabled` off. Otherwise it would join the exact package lists asserted in `AuditedPackagesActionsTest`, `Http/AuditedPackagesTest` and `Mcp/ListAuditedPackagesToolTest`, which are outside this group's files. Its route is still served and answers 404 `Auditing is turned off for this package.`, which `HistoryRouteTest` asserts.
+- `StoredClassNamesTest` derives the Keystone 2.x names from Keen's class names instead of writing them out. The criterion 2 source scan in `tests/ArchTest.php` would otherwise flag the file.

@@ -10,6 +10,7 @@ use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Keen\KeenServiceProvider;
+use RefactorCircus\Keen\Tests\Fixtures\Billing\BillingServiceProvider;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\ShopServiceProvider;
 use RuntimeException;
 
@@ -25,7 +26,8 @@ abstract class TestCase extends Orchestra
 
     /**
      * Keen with Passport, whose `auth:api` guards its JSON API and MCP route
-     * by default, and laravel/mcp.
+     * by default, and laravel/mcp, between two other packages of the suite:
+     * Billing registers before Keen, Shop after.
      *
      * @return array<int, class-string>
      */
@@ -34,6 +36,7 @@ abstract class TestCase extends Orchestra
         return [
             PassportServiceProvider::class,
             McpServiceProvider::class,
+            BillingServiceProvider::class,
             KeenServiceProvider::class,
             ShopServiceProvider::class,
         ];
@@ -64,6 +67,9 @@ abstract class TestCase extends Orchestra
         // The Shop fixture stands for a host package that leaves authorization
         // off, so its history answers whoever reaches its routes.
         $app['config']->set('shop', ['routes' => ['enabled' => true, 'prefix' => 'shop', 'middleware' => ['api']], 'authorization' => ['enabled' => false]]);
+        // The Billing fixture runs its routes behind other middleware than
+        // the Shop's, and keeps its auditing off, so no listing names it.
+        $app['config']->set('billing', ['routes' => ['enabled' => true, 'prefix' => 'billing', 'middleware' => ['api', 'auth:api']], 'audit' => ['enabled' => false]]);
 
         // Passport's install: the API's `auth:api` guard on the `passport`
         // driver, and the keys `passport:keys` would write.

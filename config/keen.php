@@ -58,6 +58,43 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | History
+    |--------------------------------------------------------------------------
+    |
+    | Keen serves every other installed package's audit history, so packages
+    | declare nothing: a JSON route, `GET {prefix}/history` named
+    | `{key}.history.index`, in the package's own route group and behind its
+    | own `routes.middleware`, and a `list-{key}-history-tool` on its MCP
+    | server. Keen serves none for itself.
+    |
+    | enabled: Serve history at all. On by default (KEEN_HISTORY_ENABLED).
+    | routes:  Serve each package's history route.
+    | mcp:     Add the history tool to each package's MCP server.
+    | except:  Package keys (`billing`) served neither.
+    |
+    | A package's own `{key}.audit.enabled` set to false hides its tool and
+    | makes its route answer 404; its `{key}.routes.enabled` set to false
+    | serves no route. Reading a package's whole history needs the package's
+    | own rule (Keen::authorizeHistory()), the `history` ability or Keen's
+    | `view` ability (see Authorization). The route authenticates with the
+    | package's middleware, so keep an authentication middleware such as
+    | `auth:api` in every package's `routes.middleware`.
+    |
+    | Routes are read once at boot and cached with the application: re-run
+    | `php artisan route:cache` after changing these keys or installing a
+    | package.
+    |
+    */
+
+    'history' => [
+        'enabled' => filter_var(env('KEEN_HISTORY_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'routes' => true,
+        'mcp' => true,
+        'except' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | JSON API
     |--------------------------------------------------------------------------
     |
@@ -134,10 +171,10 @@ return [
     |   (default `keen.entries.view-personal-data`).
     | - `record`: record events through the API and MCP (default
     |   `keen.entries.record`).
-    | - `history`: the Gate ability asked per source (Keystone's
-    |   `viewAuditLog`, which every package's history endpoint asks too);
-    |   whoever it allows for a source reads that source's entries. Null
-    |   stops asking it.
+    | - `history`: the Gate ability asked per source (`viewAuditLog` by
+    |   default), which every package's history route asks too before
+    |   `view`; whoever it allows for a source reads that source's entries.
+    |   Null stops asking it.
     |
     | People may always read entries they made or that are about them.
     |
