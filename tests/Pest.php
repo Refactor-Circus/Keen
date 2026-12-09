@@ -10,6 +10,8 @@ use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Keen\Mcp\KeenServer;
 use RefactorCircus\Keen\Tests\RenamedTablesTestCase;
 use RefactorCircus\Keen\Tests\TestCase;
+use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
+use RefactorCircus\Keystone\Testing\FakePermissions;
 use RefactorCircus\Keystone\Testing\McpTools;
 use RefactorCircus\Keystone\Testing\Parity;
 
@@ -72,6 +74,21 @@ trait RebootsWithConfig
 function user(string $name = 'Ada Lovelace'): User
 {
     return User::forceCreate(['name' => $name, 'email' => str($name)->slug().'@example.com', 'password' => 'secret']);
+}
+
+/**
+ * A user granted Keen's `view` ability, which lets them read the whole
+ * history of every package that sets no rule of its own.
+ */
+function historyReader(string $name = 'Ada Lovelace'): User
+{
+    $user = user($name);
+
+    /** @var Permissions $permissions */
+    $permissions = app(Permissions::class);
+    ($permissions instanceof FakePermissions ? $permissions : FakePermissions::install())->grant($user, 'keen.entries.view');
+
+    return $user;
 }
 
 /**

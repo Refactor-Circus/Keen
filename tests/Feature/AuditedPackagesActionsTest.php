@@ -10,7 +10,6 @@ use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListingActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Facades\Keen;
-use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Keystone\Contracts\ReadActionEvent;
@@ -24,21 +23,6 @@ use RefactorCircus\Keystone\Testing\FakePermissions;
 function auditedPackage(string $key, string $label): Package
 {
     return app(PackageRegistry::class)->register(Package::make($key, 'RefactorCircus\\Keen\\Tests\\Fixtures\\'.ucfirst($key))->label($label)->authorization(false));
-}
-
-/**
- * A signed-in user granted Keen's `view` ability, which lets them read the
- * whole history of every package that sets no rule of its own.
- */
-function historyReader(string $name = 'Ada Lovelace'): User
-{
-    $user = user($name);
-
-    /** @var Permissions $permissions */
-    $permissions = app(Permissions::class);
-    ($permissions instanceof FakePermissions ? $permissions : FakePermissions::install())->grant($user, 'keen.entries.view');
-
-    return $user;
 }
 
 /**
