@@ -6,9 +6,9 @@ namespace RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use RefactorCircus\Keen\Contracts\UnauditedActionEvent;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Models\ProductModel;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
-use RefactorCircus\Keystone\Contracts\UnauditedActionEvent;
 
 /**
  * One row of a product import was applied: a per-row step.

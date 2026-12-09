@@ -20,6 +20,18 @@ it('requires no suite package but keystone', function (): void {
         ->toBe(['refactor-circus/keystone']);
 });
 
+it('builds on keystone 3', function (): void {
+    expect((array) composerManifest()['require'])->toHaveKey('refactor-circus/keystone', '^3.0');
+});
+
+it('is the 3.0 line', function (): void {
+    expect((array) ((array) composerManifest()['extra'])['branch-alias'])->toBe(['dev-main' => '3.0.x-dev']);
+});
+
+it('names cortex in no require, require-dev, suggest or conflict', function (string $section): void {
+    expect((array) (composerManifest()[$section] ?? []))->not->toHaveKey('refactor-circus/cortex');
+})->with(['require', 'require-dev', 'suggest', 'conflict']);
+
 it('names atrium in no require, require-dev, suggest or conflict', function (string $section): void {
     expect((array) (composerManifest()[$section] ?? []))->not->toHaveKey('refactor-circus/atrium');
 })->with(['require', 'require-dev', 'suggest', 'conflict']);

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Keen\Domains\Audit\Services;
 
 use Illuminate\Database\Eloquent\Model;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\AuditHooks;
 
 /**
  * How a model is named in an entry: the label its package registered through

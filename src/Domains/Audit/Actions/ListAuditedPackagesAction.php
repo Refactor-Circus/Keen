@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace RefactorCircus\Keen\Domains\Audit\Actions;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use RefactorCircus\Keen\Audit\History;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListingActionEvent;
+use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Actions\Action;
-use RefactorCircus\Keystone\Audit\History;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
- * The installed packages whose history the viewer may read: each one that
- * audits and whose own history rule allows the viewer, sorted by label then
- * key. Keen itself is never listed: its own actions are never recorded.
+ * The installed packages whose history the viewer may read: each one Keen
+ * audits (`Keen::audits()`) and whose whole history `History::allows()` lets
+ * the viewer read - the package's own rule, else the history Gate ability or
+ * Keen's `view` ability - sorted by label then key. Keen itself is never
+ * listed: its own actions are never recorded.
  */
 final class ListAuditedPackagesAction extends Action
 {
@@ -40,11 +43,12 @@ final class ListAuditedPackagesAction extends Action
     private function perform(?Authenticatable $viewer): array
     {
         $history = app(History::class);
+        $keen = app(Keen::class);
 
         $packages = array_values(array_filter(
             app(PackageRegistry::class)->all(),
             fn (Package $package): bool => $package->key !== 'keen'
-                && $package->audits()
+                && $keen->audits($package)
                 && $history->allows($package, $viewer, []),
         ));
 

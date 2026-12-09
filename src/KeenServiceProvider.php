@@ -36,7 +36,6 @@ class KeenServiceProvider extends PackageServiceProvider
         $this->registerPolicies();
         $this->registerNotFoundResponses();
         $this->registerMcpServer();
-        $this->registerCortex();
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 

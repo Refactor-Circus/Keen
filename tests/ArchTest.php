@@ -23,6 +23,63 @@ arch('nothing uses Atrium')
     ->expect('RefactorCircus\Keen')
     ->not->toUse('RefactorCircus\Atrium');
 
+arch('nothing uses Cortex, which pulls every package itself')
+    ->expect('RefactorCircus\Keen')
+    ->not->toUse('RefactorCircus\Cortex');
+
+/**
+ * The files under src/, config/, workbench/ and tests/ that still name an
+ * audit seam Keystone 3 dropped (Keen owns them now) or a Keystone 2 helper
+ * that is gone, as `path: name`. This file holds the names, so it skips
+ * itself. Method calls such as `$package->audits()` are left to PHPStan:
+ * Keystone 3's `Package` has no such methods.
+ *
+ * @return list<string>
+ */
+function removedKeystoneNames(): array
+{
+    $names = [
+        'Keystone\Audit',
+        'Keystone\Contracts\UnauditedActionEvent',
+        'Keystone\Http\Controllers\HistoryController',
+        'Keystone\Http\Requests\ListHistoryRequest',
+        'Keystone\Mcp\Requests\ListHistoryMcpRequest',
+        'Keystone\Mcp\Tools\ListHistoryTool',
+        'registerCortex',
+        'loadHistoryRoutes',
+        'withoutHistory',
+    ];
+
+    $root = dirname(__DIR__);
+    $found = [];
+
+    foreach (['src', 'config', 'workbench', 'tests'] as $directory) {
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$directory, FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            /** @var SplFileInfo $file */
+            if (! $file->isFile() || $file->getRealPath() === realpath(__FILE__)) {
+                continue;
+            }
+
+            // Names written inside PHP strings double their backslashes.
+            $contents = str_replace('\\\\', '\\', (string) file_get_contents($file->getPathname()));
+
+            foreach ($names as $name) {
+                if (str_contains($contents, $name)) {
+                    $found[] = substr($file->getPathname(), strlen($root) + 1).': '.$name;
+                }
+            }
+        }
+    }
+
+    return $found;
+}
+
+arch('nothing names the audit seams or helpers Keystone 3 dropped')
+    ->expect(fn (): array => removedKeystoneNames())
+    ->toBeEmpty();
+
 arch('nothing uses Scramble, which only the workbench configures')
     ->expect('RefactorCircus\Keen')
     ->not->toUse('Dedoc\Scramble');

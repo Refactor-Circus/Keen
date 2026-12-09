@@ -13,6 +13,8 @@ use RefactorCircus\Keen\Tests\TestCase;
 use RefactorCircus\Keystone\Testing\McpTools;
 use RefactorCircus\Keystone\Testing\Parity;
 
+// Unit tests are plain PHP: no TestCase, no framework boot.
+uses()->group('unit')->in('Unit');
 uses(TestCase::class)->in('Feature');
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
 

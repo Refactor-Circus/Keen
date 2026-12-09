@@ -8,7 +8,8 @@ use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
 /**
- * Another package of the suite, whose actions Keen records.
+ * Another package of the suite, whose actions Keen records. It declares
+ * nothing about its history: Keen serves it.
  */
 final class ShopServiceProvider extends PackageServiceProvider
 {
@@ -20,10 +21,5 @@ final class ShopServiceProvider extends PackageServiceProvider
     public function register(): void
     {
         $this->registerPackage();
-    }
-
-    public function boot(): void
-    {
-        $this->loadHistoryRoutes();
     }
 }

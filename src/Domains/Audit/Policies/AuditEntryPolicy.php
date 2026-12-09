@@ -7,9 +7,9 @@ namespace RefactorCircus\Keen\Domains\Audit\Policies;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use RefactorCircus\Keen\Audit\History;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Support\Authorization\KeenAbilities;
-use RefactorCircus\Keystone\Audit\History;
 use RefactorCircus\Keystone\Policies\Policy;
 
 /**
@@ -18,7 +18,7 @@ use RefactorCircus\Keystone\Policies\Policy;
  * Each check asks a Keen ability (named in `keen.abilities`) of the bound
  * `Permissions`: a role store such as Guardian, or the host Gate without one,
  * which denies an ability nobody defined. Reading also follows a source's
- * history rule: whoever the Gate's `viewAuditLog` ability (Keystone's
+ * history rule: whoever the Gate's `viewAuditLog` ability (Keen's
  * `History::ABILITY`, named in `keen.abilities.history`) allows for a source
  * may read that source's entries. People may always read entries they made or
  * that are about them. Point `keen.policies` at another class to change it.
