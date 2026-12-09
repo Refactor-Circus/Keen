@@ -20,7 +20,7 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
  */
 function auditedPackage(string $key, string $label): Package
 {
-    return app(PackageRegistry::class)->register(Package::make($key, 'RefactorCircus\\Keen\\Tests\\Fixtures\\'.ucfirst($key))->label($label));
+    return app(PackageRegistry::class)->register(Package::make($key, 'RefactorCircus\\Keen\\Tests\\Fixtures\\'.ucfirst($key))->label($label)->authorization(false));
 }
 
 /**

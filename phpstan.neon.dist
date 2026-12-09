@@ -6,3 +6,5 @@ parameters:
         - database
         - tests/Fixtures
     tmpDir: build/phpstan
+    configDirectories:
+        - config

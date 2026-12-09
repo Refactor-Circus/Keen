@@ -58,13 +58,87 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | JSON API
+    |--------------------------------------------------------------------------
+    |
+    | The JSON API (`keen.entries.*`, `keen.packages.index`) is served under
+    | `prefix` behind `middleware`.
+    |
+    | enabled:    Serve the routes. On by default (KEEN_ROUTES_ENABLED).
+    | prefix:     The URL prefix (`api/keen`).
+    | middleware: The route middleware. It runs behind Laravel Passport's
+    |             `auth:api` by default, so install Passport (`php artisan
+    |             passport:install`, the `api` guard on the `passport` driver
+    |             in config/auth.php, `HasApiTokens` on the user model). A page
+    |             running Passport's CreateFreshApiToken signs its calls in
+    |             with the `laravel_token` cookie; scripts send a Passport
+    |             access token. To keep another guard, replace `auth:api`
+    |             (`['api', 'auth:sanctum']`), but always keep an
+    |             authentication middleware here: without one the log is open
+    |             to anyone who reaches the routes.
+    |
+    */
+
+    'routes' => [
+        'enabled' => filter_var(env('KEEN_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'prefix' => 'api/keen',
+        'middleware' => ['api', 'auth:api'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | MCP
+    |--------------------------------------------------------------------------
+    |
+    | Keen's MCP server (list, show and record audit entries).
+    |
+    | web:   Serve it over HTTP at `route`, behind `middleware`. On by default
+    |        (KEEN_MCP_WEB_ENABLED). It runs behind Passport's `auth:api`, as
+    |        the JSON API; replace it to keep another guard, but always keep
+    |        an authentication middleware here.
+    | local: Serve it over stdio as `php artisan mcp:start keen` (`handle`).
+    |        On only while APP_ENV is `local` (KEEN_MCP_LOCAL_ENABLED).
+    |
+    */
+
+    'mcp' => [
+        'web' => [
+            'enabled' => filter_var(env('KEEN_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            'route' => 'mcp/keen',
+            'middleware' => ['api', 'auth:api'],
+        ],
+        'local' => [
+            'enabled' => filter_var(env('KEEN_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+            'handle' => 'keen',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Authorization
     |--------------------------------------------------------------------------
     |
-    | With authorization on, the JSON API and the MCP tools act as the
-    | signed-in user and check the policies below. The bundled policy
-    | defers to a `viewAuditLog` or `recordAuditEvent` Gate ability when the
-    | application defines one, and lets anyone signed in through otherwise.
+    | enabled: On (the default, KEEN_AUTHORIZATION_ENABLED), the JSON API and
+    |          the MCP tools act as the signed-in user and check the policies
+    |          below. Off, every signed-in caller passes Keen's ability checks
+    |          and may read the whole log and record events; the route
+    |          middleware still authenticates them. This is a security
+    |          setting: leave it on in production.
+    |
+    | The bundled policy asks the abilities in `abilities` of the role store
+    | (Guardian), or of the Gate without one, which denies an ability nobody
+    | defined:
+    |
+    | - `view`: read the whole log (default `keen.entries.view`).
+    | - `view_personal_data`: see entries' IP addresses and user agents
+    |   (default `keen.entries.view-personal-data`).
+    | - `record`: record events through the API and MCP (default
+    |   `keen.entries.record`).
+    | - `history`: the Gate ability asked per source (Keystone's
+    |   `viewAuditLog`, which every package's history endpoint asks too);
+    |   whoever it allows for a source reads that source's entries. Null
+    |   stops asking it.
+    |
     | People may always read entries they made or that are about them.
     |
     | `policies` is the policy the Gate uses for each Keen model. Point a model
@@ -73,7 +147,16 @@ return [
     |
     */
 
-    'authorization' => false,
+    'authorization' => [
+        'enabled' => filter_var(env('KEEN_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    'abilities' => [
+        'view' => 'keen.entries.view',
+        'view_personal_data' => 'keen.entries.view-personal-data',
+        'record' => 'keen.entries.record',
+        'history' => 'viewAuditLog',
+    ],
 
     'policies' => [
         AuditEntryModel::class => AuditEntryPolicy::class,
@@ -81,46 +164,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | JSON API
-    |--------------------------------------------------------------------------
-    */
-
-    'routes' => [
-        'enabled' => true,
-        'prefix' => 'api/keen',
-        'middleware' => ['api'],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | MCP
-    |--------------------------------------------------------------------------
-    */
-
-    'mcp' => [
-        'web' => [
-            'enabled' => false,
-            'route' => 'mcp/keen',
-            'middleware' => ['api'],
-        ],
-        'local' => [
-            'enabled' => false,
-            'handle' => 'keen',
-        ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Cortex
     |--------------------------------------------------------------------------
     |
-    | With refactor-circus/cortex installed, Cortex agents can read and record audit
-    | entries. `tools` limits which tools are offered (null offers all).
+    | With refactor-circus/cortex installed, Cortex agents can read and record
+    | audit entries.
+    |
+    | enabled: Offer Keen's tools to Cortex. On by default (KEEN_CORTEX_ENABLED).
+    | server:  The MCP server whose tools are offered.
+    | tools:   Limits which tools are offered (null offers all).
     |
     */
 
     'cortex' => [
-        'enabled' => true,
+        'enabled' => filter_var(env('KEEN_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
         'server' => 'keen',
         'tools' => null,
     ],

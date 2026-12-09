@@ -1,6 +1,40 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...main)
+
+## [v2.1.0](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...v2.1.0) - 2026-12-09
+
+Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the shared module API to `2.0`) and signs its API in through Laravel Passport. Keen's Atrium module is rebuilt against the 2.1 SDK, and Keen's JSON API and MCP route move to Passport's `auth:api` by default, so the Atrium page's Passport cookie reaches them.
+
+### Breaking
+
+- Keen's Atrium module is built against Atrium 2.1's SDK: `dist/atrium/build.json` records `shared_api` `2.0`. It needs Atrium 2.1, and Atrium 2.0 refuses to load it (the rest of Atrium still loads).
+- The JSON API's default middleware, `keen.routes.middleware`, changes from `['api']` to `['api', 'auth:api']`, and the MCP route's, `keen.mcp.web.middleware`, from `['api']` to `['api', 'auth:api']`. Guests now get 401 even with `keen.authorization` off, and callers must be signed in to the `api` guard through Passport (the Atrium 2.1 page's `laravel_token` cookie, or an access token).
+- Keen's config follows the suite's shared pattern, on by default. `keen.authorization` becomes `keen.authorization.enabled` and defaults to `true` (was `false`): a fresh install now checks Keen's policy, so signed-in callers without Keen's abilities read only the entries they made or that are about them and cannot record. A published v2.0 config's plain `'authorization' => false` is still read as off.
+- `keen.mcp.web.enabled` defaults to `true` (was `false`): the MCP server is served at `mcp/keen`, behind `['api', 'auth:api']`. `keen.mcp.local.enabled` defaults to `true` only while `APP_ENV=local` (was `false`).
+- The switches read env variables: `KEEN_ROUTES_ENABLED`, `KEEN_MCP_WEB_ENABLED`, `KEEN_MCP_LOCAL_ENABLED`, `KEEN_AUTHORIZATION_ENABLED`, `KEEN_CORTEX_ENABLED`. The shared sections now sit in the suite's order: `routes`, `mcp`, `authorization`, `abilities`, `policies`, `cortex`.
+- Keen requires `laravel/passport` (`^13.12`).
+- `refactor-circus/keystone` is required at `^2.1`.
+- With `keen.authorization` on, the bundled `AuditEntryPolicy` no longer lets everyone signed in read the whole log and record events while the `viewAuditLog` and `recordAuditEvent` Gate abilities are undefined. It asks Keen's own abilities (`keen.entries.view`, `keen.entries.view-personal-data`, `keen.entries.record`, named in the new `keen.abilities` config) of the role store, or of the Gate without one, which denies an ability nobody defined. People still read the entries they made or that are about them, and a defined `viewAuditLog` still lets people read the sources it allows. IP addresses and user agents now need `keen.entries.view-personal-data` (before: whoever `viewAuditLog` allowed). `recordAuditEvent` is no longer asked, and `AuditEntryPolicy::RECORD_ABILITY` is gone.
+
+### Upgrading to v2.1.0
+
+1. Upgrade Atrium to 2.1 at the same time: `composer require refactor-circus/keen:^2.1 refactor-circus/atrium:^2.1`.
+2. Install Passport: `php artisan passport:install`, give the `api` guard the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`), and add `HasApiTokens` (and the `OAuthenticatable` contract) to your user model.
+3. A published `config/keen.php` keeps its v2.0 `['api']`: change `routes.middleware` (and `mcp.web.middleware`) to `['api', 'auth:api']`, or republish with `php artisan vendor:publish --tag=keen-config --force`. To keep another guard, set it there instead (`['api', 'auth:sanctum']`).
+4. Tests that call Keen's API sign in to the `api` guard: `actingAs($user, 'api')` or `Passport::actingAs($user)`.
+5. Republish the config (`php artisan vendor:publish --tag=keen-config --force`) or edit the published one: replace `'authorization' => false` with `'authorization' => ['enabled' => filter_var(env('KEEN_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN)]`, and give `mcp.web.enabled` / `mcp.local.enabled` the new defaults if you want them. To keep v2.0's open log, set `KEEN_AUTHORIZATION_ENABLED=false`; to keep web MCP off, `KEEN_MCP_WEB_ENABLED=false`.
+6. With `keen.authorization.enabled` on (the new default), grant the new abilities. With Guardian, run `php artisan guardian:sync-permissions`, then grant `keen.entries.view`, `keen.entries.view-personal-data` and `keen.entries.record` to the existing roles that need them (new built-in `admin` roles get all three). Without a role store, define them on the Gate (`Gate::define('keen.entries.view', ...)`), or point `keen.abilities.*` at abilities you already define. An application that defined `recordAuditEvent` sets `keen.abilities.record` to `'recordAuditEvent'` to keep it.
+
+### Added
+
+- `KeenAbilities` (`RefactorCircus\Keen\Support\Authorization`) defines `keen.entries.view`, `keen.entries.view-personal-data` and `keen.entries.record` in Keystone's `Abilities` registry, granted to the built-in `admin` role, so a role store can list, seed and grant them. The README's new Permissions table lists them.
+- `keen.abilities` config: the ability names the bundled policy asks (`view`, `view_personal_data`, `record`) and the per-source Gate ability (`history`, default `viewAuditLog`; null stops asking it).
+
+### Changed
+
+- The OpenAPI document (`info.version` `2.1.0`) and `@refactor-circus/keen-client` (`2.1.0`) describe the 401 answer every route can now give; install the client from `#v2.1.0`.
+- `composer.json`'s branch alias is `2.1.x-dev`.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Keen/compare/v0.1.0...v2.0.0) - 2026-11-28
 

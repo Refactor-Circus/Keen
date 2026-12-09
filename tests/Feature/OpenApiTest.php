@@ -172,12 +172,12 @@ it('exports byte-identical documents twice in a row', function (): void {
     expect(keenExportedOpenApi())->toBe(keenExportedOpenApi());
 });
 
-it('describes Keen 2.0.0 as an OpenAPI 3.1 document', function (): void {
+it('describes Keen 2.1.0 as an OpenAPI 3.1 document', function (): void {
     $document = keenDecodedOpenApi();
     $info = (array) $document['info'];
 
     expect((string) $document['openapi'])->toStartWith('3.1')
-        ->and($info['version'])->toBe('2.0.0')
+        ->and($info['version'])->toBe('2.1.0')
         ->and((string) $info['title'])->toContain('Keen');
 });
 
@@ -309,7 +309,7 @@ it('publishes the client as an esm package built into dist', function (): void {
     $manifest = keenClientManifest();
 
     expect($manifest['name'])->toBe('@refactor-circus/keen-client')
-        ->and($manifest['version'])->toBe('2.0.0')
+        ->and($manifest['version'])->toBe('2.1.0')
         ->and($manifest['type'])->toBe('module')
         ->and($manifest['types'])->toBe('./dist/index.d.ts')
         ->and($manifest['exports'])->toBe([

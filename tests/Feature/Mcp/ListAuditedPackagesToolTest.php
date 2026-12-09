@@ -8,7 +8,8 @@ use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 it('answers the audited packages as structured content within its output schema', function (): void {
-    app(PackageRegistry::class)->register(Package::make('warehouse', 'RefactorCircus\\Keen\\Tests\\Fixtures\\Warehouse')->label('Alpha'));
+    config()->set('keen.authorization.enabled', false);
+    app(PackageRegistry::class)->register(Package::make('warehouse', 'RefactorCircus\\Keen\\Tests\\Fixtures\\Warehouse')->label('Alpha')->authorization(false));
 
     // mcpTool() fails the test when the answer leaves the tool's output schema.
     $response = mcpTool(ListAuditedPackagesTool::class)->assertOk();

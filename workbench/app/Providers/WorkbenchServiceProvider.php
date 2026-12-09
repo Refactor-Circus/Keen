@@ -52,7 +52,7 @@ class WorkbenchServiceProvider extends ServiceProvider
                 // Always generate: a cached document could be stale.
                 'scramble.cache.store' => null,
                 'scramble.ui.title' => 'Keen',
-                'scramble.info.version' => '2.0.0',
+                'scramble.info.version' => '2.1.0',
                 'scramble.info.description' => 'The JSON API of Keen, the tamper-evident audit log of the Refactor Circus suite: read and record audit entries, and list the packages whose history the caller may read.',
             ]);
         });

@@ -95,13 +95,10 @@ it('names only the json api routes keen.*, and no atrium.keen.* route', function
         'keen.entries.store',
         'keen.packages.index',
     ])
-        ->and(routeNamesStartingWith('atrium.'))->toBe([])
-        ->and(routesAt('POST', 'mcp/keen'))->toBe([]);
+        ->and(routeNamesStartingWith('atrium.'))->toBe([]);
 });
 
-it('adds only the mcp route when keen.mcp.web.enabled is on', function (): void {
-    $this->rebootWith(['keen.mcp.web.enabled' => true]);
-
+it('adds only the mcp route, which keen.mcp.web.enabled serves by default', function (): void {
     expect(routesAt('POST', 'mcp/keen'))->toHaveCount(1)
         ->and(routeNamesStartingWith('keen.'))->toBe([
             'keen.entries.index',
@@ -121,10 +118,11 @@ it('has no ui or atrium config, and keeps every other key', function (): void {
             'redact',
             'ignore',
             'tables',
-            'authorization',
-            'policies',
             'routes',
             'mcp',
+            'authorization',
+            'abilities',
+            'policies',
             'cortex',
         ]);
 });

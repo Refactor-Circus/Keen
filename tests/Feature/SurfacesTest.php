@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Foundation\Auth\User;
-use Illuminate\Support\Facades\Gate;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListAuditEntriesTool;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\RecordAuditEventTool;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ShowAuditEntryTool;
@@ -15,7 +13,10 @@ use RefactorCircus\Keystone\Audit\Contracts\AuditTrail;
 use RefactorCircus\Keystone\Audit\Data\AuditFilter;
 
 it('lists, shows and records entries over the json api', function (): void {
+    config()->set('keen.authorization.enabled', false);
     $entry = Keen::record('invoice.paid')->with(['amount' => 1])->save();
+
+    $this->actingAs(user());
 
     $this->getJson('/api/keen/entries?source=app')
         ->assertOk()
@@ -37,6 +38,7 @@ it('lists, shows and records entries over the json api', function (): void {
 });
 
 it('pages the mcp listing by cursor', function (): void {
+    config()->set('keen.authorization.enabled', false);
     Keen::record('invoice.paid')->save();
     Keen::record('invoice.sent')->save();
 
@@ -51,6 +53,7 @@ it('pages the mcp listing by cursor', function (): void {
 });
 
 it('offers the same over mcp', function (): void {
+    config()->set('keen.authorization.enabled', false);
     $entry = Keen::record('invoice.paid')->save();
 
     mcpTool(ListAuditEntriesTool::class, ['action' => 'invoice.'])->assertOk()->assertSee('invoice.paid');
@@ -59,8 +62,7 @@ it('offers the same over mcp', function (): void {
 });
 
 it('lets people who may not read the whole log read their own entries', function (): void {
-    config()->set('keen.authorization', true);
-    Gate::define('viewAuditLog', fn (User $user): bool => false);
+    config()->set('keen.authorization.enabled', true);
     $ada = user();
     $grace = user('Grace Hopper');
 
@@ -77,7 +79,7 @@ it('lets people who may not read the whole log read their own entries', function
 });
 
 it('answers guests 401 once authorization is on', function (): void {
-    config()->set('keen.authorization', true);
+    config()->set('keen.authorization.enabled', true);
 
     $this->getJson('/api/keen/entries')->assertUnauthorized();
 });
