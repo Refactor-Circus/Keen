@@ -105,3 +105,27 @@ The one failure is `tests/Modes/RenamedTables/RenamedTablesTest.php` ("lists, sh
 - `composer test:types` is at 100%.
 
 **Deviations.** None beyond those listed under Group 3.
+
+## Group 4
+
+**Files.**
+- `tests/Feature/DocsTest.php`: written before the docs, and it failed on 15 cases first. It covers:
+  - Criterion 19 (README): the paragraph that says to require refactor-circus/keen names audit hooks, `Auditable` and `UnauditedActionEvent`. The README imports `AuditHooks` and `Auditable` from Keen (built from `::class`). It documents the history route, the tool, the wire format and both 404 messages, the four `keen.history.*` switches with `KEEN_HISTORY_ENABLED`, a PHP example calling `Keen::authorizeHistory('…', fn (…`, `Keen::audits()`, and the `route:cache` paragraph. It does not say "no package depends on Keen".
+  - Criterion 20 (UPGRADE.md): the test parses the table under "Upgrading to 3.0 from 2.x". Every name in `tests/ArchTest.php`'s criterion 2 list, read from that file, must appear in the left column, and every left cell must name something. Every right-hand class, `Class::method()`, `Class::CONSTANT`, `Class::class` and bare `method()` (on the cell's class) must exist. At least 15 names must be checked. The test also requires `route:cache` "after upgrading" and after `keen.history.*` changes, the audited-packages listing change, `keen.entries.view` and the "No data upgrade" note (criterion 25).
+  - Criterion 21 (CHANGELOG): `[Unreleased]` names v3.0.0, has `### Breaking`, `### Added` and `### Removed`, and mentions `UPGRADE.md`. Breaking and Added must also cover their criteria.
+  - Criterion 22 (AGENTS.md and CLAUDE.md): "Role in the suite" contains `Keen::authorizeHistory()`, "audit seams" and "every package". Neither file says "no (other) package depends on" or "binds Keystone's `AuditTrail`".
+  - Every document (README, the Boost skill, CLAUDE.md, AGENTS.md) names neither the old audit namespace nor any old class name that the upgrade table maps to a Keen class.
+  - The v2.0.0 CHANGELOG cases are kept. Their misnamed helpers (`keenDocsUnreleased`, which read v2.0.0) became `keenDocsRelease()` and `keenDocsReleaseSubsection()`.
+  - A mutation check passed: renaming `Keen::decidesHistory` in the table made the existence case fail.
+- `UPGRADE.md` (new): "Upgrading to 3.0 from 2.x" has the spec's mapping table. Abbreviated names (`AuditFilter`, `Http\Requests\ListHistoryRequest`, `Domains\Audit\…`) are written out in full so every name is checkable. It has steps for packages and steps for applications. The application steps cover `route:cache` after upgrading and after changing `keen.history.*`, history on every package and how to turn it off, the stricter whole-history default (D-001, D-010), and the audited-packages listing change (criterion 16). A "Stored data" section gives criterion 25's outcome: no data upgrade.
+- `README.md`: the intro no longer says no package depends on Keen. It says which packages require Keen and links UPGRADE.md. There is a new "Package history" section: route, tool, wire format, status codes, the `keen.history` switch table, `route:cache`, the authorization order of `History::allows()` as amended by D-010, the `Keen::authorizeHistory()` example, `decidesHistory`/`allowsHistory`, `Keen::audits()` and `NullAuditTrail`. The config table gains `keen.history.enabled`. The audited-packages text follows criterion 16. The "How packages shape their entries" section imports from `RefactorCircus\Keen\Audit` and adds an `Auditable` example and `UnauditedActionEvent`.
+- `CHANGELOG.md`: `[Unreleased]` states v3.0.0, with Breaking (Keystone ^3.0, moved namespaces, stricter history default, history on every package, audited-packages listing), Added (criteria 7, 8, 10, 13, 18) and Removed (the `registerCortex()` call). It points at UPGRADE.md.
+- `AGENTS.md`: "Role in the suite" describes Keen as owning the audit seams and serving every package's history. It names `Keen::authorizeHistory()`, the history wiring, `History::allows()`'s order and where the removed names live. A duplicated "Auth" bullet is gone, and the Config and Audited packages bullets are updated. `CLAUDE.md` is a symlink to `AGENTS.md`, so it changes with it.
+
+**Tests.**
+- `composer test` passes: PHPStan has no errors, Pint passes, type coverage is 100% and Pest passes 341 of 341.
+- Criterion 23: `git diff --stat main -- openapi.json client dist/atrium` is empty, and `OpenApiTest` and `AtriumModuleTest` pass without regenerating.
+
+**Deviations.**
+- Outside the group's file list: `resources/boost/skills/keen-development/SKILL.md`. It told consumers to import `AuditHooks` and `Auditable` from Keystone. It now uses the Keen names and documents the history route, the tool, the switches, `route:cache`, `Keen::authorizeHistory()` and `Keen::audits()`. DocsTest's "names none of the audit seams" case covers it.
+- `tests/ArchTest.php` is unchanged. Task 4.1 says to exempt the UPGRADE test from the criterion 2 scan, but `DocsTest` writes none of the forbidden names. It reads them from `ArchTest.php` and `UPGRADE.md`, or derives them from Keen's class names. The scan therefore still covers `DocsTest` and proves criterion 2's "hardcodes none".
