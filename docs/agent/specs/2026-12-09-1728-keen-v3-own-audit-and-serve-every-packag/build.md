@@ -129,3 +129,13 @@ The one failure is `tests/Modes/RenamedTables/RenamedTablesTest.php` ("lists, sh
 **Deviations.**
 - Outside the group's file list: `resources/boost/skills/keen-development/SKILL.md`. It told consumers to import `AuditHooks` and `Auditable` from Keystone. It now uses the Keen names and documents the history route, the tool, the switches, `route:cache`, `Keen::authorizeHistory()` and `Keen::audits()`. DocsTest's "names none of the audit seams" case covers it.
 - `tests/ArchTest.php` is unchanged. Task 4.1 says to exempt the UPGRADE test from the criterion 2 scan, but `DocsTest` writes none of the forbidden names. It reads them from `ArchTest.php` and `UPGRADE.md`, or derives them from Keen's class names. The scan therefore still covers `DocsTest` and proves criterion 2's "hardcodes none".
+
+## Group 4 (retry)
+
+**Found.** Commit 6a7edf4 already holds every group 4 task (4.1 to 4.4), and the worktree was clean. The retry re-ran the release gate and changed no code or documents.
+
+**Tests.**
+- `composer test` passes: PHPStan has no errors, Pint passes, type coverage is 100% and Pest passes 341 of 341.
+- Criterion 23: `git diff --stat main -- openapi.json client dist/atrium` is empty.
+
+**Deviations.** None beyond those listed under Group 4.
