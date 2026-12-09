@@ -1,6 +1,6 @@
 id: 2026-12-09-1728-keen-v3-own-audit-and-serve-every-packag
 title: "Keen v3: own audit and serve every package's history"
-status: written
+status: approved
 created: '2026-12-09 17:28'
 release: v3.0.0
 ticket: { provider: github, key: "#14", url: https://github.com/Refactor-Circus/Keen/issues/14 }
