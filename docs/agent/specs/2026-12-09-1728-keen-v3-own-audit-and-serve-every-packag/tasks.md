@@ -18,7 +18,7 @@ criteria: 1, 2, 3, 4, 5, 6, 7, 8, 9, 9a, 16, 17
 - [x] 1.5 Add final `Audit\HistoryRules` and `Keen::audits()`, `authorizeHistory()`, `decidesHistory()`, `allowsHistory()` (strings resolved through `PackageRegistry::get()`, except `authorizeHistory()`), with matching facade `@method static` lines. `KeenAuditTrail::available()` returns `true` without touching the database.
 - [x] 1.6 Wiring: `AuditServiceProvider::register()` keeps `singleton(AuditTrail::class, KeenAuditTrail::class)` and adds `singletonIf(AuditHooks::class)` and `singleton(HistoryRules::class)`; `KeenServiceProvider::boot()` drops `registerCortex()`. Switch every import in `AuditEntryModel`, `AuditEntryPolicy`, `ListAuditedPackagesAction` (keep packages where `Keen::audits()` and `History::allows($package, $viewer, [])`), `KeenAuditTrail`, `AuditRecorder` (`Keen::audits($package)` instead of `$package->audits()`), `Snapshots`, `Labels`. Shop fixture: drop `loadHistoryRoutes()`; `ProductRowImportedActionEvent` implements Keen's `UnauditedActionEvent`.
 - [x] 1.7 Add `docs/agent/standards-feedback.md` rows: the kept `ListHistoryRequest`/`HistoryController` names ([[naming]]), and the on-by-default `keen.history` switches ([[configuration]]).
-- [ ] 1.8 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
+- [x] 1.8 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
 
 ## Group 2: History route for every package
 depends on: 1
@@ -30,7 +30,7 @@ criteria: 9b, 10, 11, 12, 18, 25, 26
 - [ ] 2.3 Add final invokable `Domains\Audit\Http\Controllers\HistoryController` and `Domains\Audit\Http\Requests\ListHistoryRequest` (on Keystone `Http\Requests\Request`; `package()` from the `package` route default through `PackageRegistry::get()`; `History::rules()`; authorize with `History::allows()`; `persist()`: unavailable trail → 404, `! Keen::audits()` → 404, else `History::page()` as `{data, next_cursor}`).
 - [ ] 2.4 `AuditServiceProvider::boot()`: add `registerHistory()` with `servesHistory($package, 'routes')` (key not `keen`, `keen.history.enabled` and `keen.history.routes` via Keen's `Package::flag()`, key not in `keen.history.except`, non-array reads `[]`) and `PackageRegistry::each()` + `loadApiRoutesFrom(fn () => Route::get('history', HistoryController::class)->name('history.index')->defaults('package', $package->key), $package)`.
 - [ ] 2.5 Add the `Billing` fixture package (`routes.middleware` different from Shop's) and register it in `tests/TestCase.php` with its config.
-- [ ] 2.6 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
+- [ ] 2.6 Run vendor/bin/pest, composer lint:check and composer analyse; all green. This includes tests/Modes/RenamedTables/RenamedTablesTest.php, left failing by group 1 (D-011).
 
 ## Group 3: History MCP tool on every package server
 depends on: 2

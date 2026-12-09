@@ -59,3 +59,9 @@
 - Rationale: user chose the recommended option.
 - Date: 2026-12-09
 - Raised by: spec review
+
+## D-011: Group 1 cannot be fully green on its own (RenamedTablesTest needs the history route group 2 adds). How should the run go on?
+- Choice: Accept group 1 with that one failing test; group 2 task 2.6 must make it pass.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: build

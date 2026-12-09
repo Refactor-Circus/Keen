@@ -1,6 +1,6 @@
 id: 2026-12-09-1728-keen-v3-own-audit-and-serve-every-packag
 title: "Keen v3: own audit and serve every package's history"
-status: building
+status: approved
 created: '2026-12-09 17:28'
 release: v3.0.0
 ticket: { provider: github, key: "#14", url: https://github.com/Refactor-Circus/Keen/issues/14 }
@@ -11,3 +11,5 @@ standards:
     version: dev-main
     reference: a5b675396232
 review_passes: 1
+runs:
+  - { workflow: ring-master-factory, run_id: wf_ea4eab1c-91b, result: needs-decision, stage: build, date: 2026-12-09 }
