@@ -93,3 +93,15 @@ The one failure is `tests/Modes/RenamedTables/RenamedTablesTest.php` ("lists, sh
 - Criterion 14's "turned off" case: Keen no longer lists the tool while `shop.audit.enabled` is off. The test therefore gives `ShopServer` a directly built `ListHistoryTool` through its own `McpHooks::tools()` callback, then calls it with `McpTools::call`.
 - Criterion 15's description case: the test's callback answers only for package `shop` and a `ListHistoryTool`. A callback keyed on the package alone would also change the Shop's own `ping-shop-tool`. The test asserts that Billing's history tool, `ping-shop-tool` and every Keen tool keep their descriptions, and that the history tool is asked with `shop` while Keen's tools are asked with `keen`.
 - The tool-search case calls `search_tools`, laravel/mcp's name for the tool-search tool, through a real `tools/call` on `SearchShopServer`.
+
+## Group 3 (retry)
+
+**Found.** Commit 2143c48 already holds every group 3 task (3.1 to 3.6), and the worktree was clean. The retry checked that work against criteria 9b/D-010, 13, 14, 15 and 17 and changed no code.
+
+**Tests.**
+- `composer test:unit` passes 322 of 322.
+- `composer lint:check` passes.
+- `composer analyse` passes.
+- `composer test:types` is at 100%.
+
+**Deviations.** None beyond those listed under Group 3.
