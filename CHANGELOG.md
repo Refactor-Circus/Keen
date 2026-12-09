@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...main)
 
-## [v2.1.0](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...v2.1.0) - Unreleased
+## [v2.1.0](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the shared module API to `2.0`) and signs its API in through Laravel Passport. Keen's Atrium module is rebuilt against the 2.1 SDK, and Keen's JSON API and MCP route move to Passport's `auth:api` by default, so the Atrium page's Passport cookie reaches them.
 
