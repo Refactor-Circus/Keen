@@ -21,7 +21,7 @@ it('requires no suite package but keystone', function (): void {
 });
 
 it('builds on keystone 3', function (): void {
-    expect((array) composerManifest()['require'])->toHaveKey('refactor-circus/keystone', '^3.0');
+    expect((array) composerManifest()['require'])->toHaveKey('refactor-circus/keystone', '^3.0.1');
 });
 
 it('is the 3.0 line', function (): void {

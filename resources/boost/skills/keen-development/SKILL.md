@@ -16,7 +16,7 @@ Use this skill when a Laravel application uses `refactor-circus/keen`, the audit
 ## What Keen records on its own
 
 - Every action of every installed suite package, from refactor-circus/keystone's shared action events. Reads are skipped. Model lifecycle events (`ModelLifecycleEvent`, including `AuditEntryModel`'s own `AuditEntry{Hook}Event`s) and Keen's own actions are not recorded.
-- Each entry: `source` (package key or `app`), `action` (`product.updated`), actor, subject, optional scope, `surface` (`atrium`, `http`, `mcp`, `cortex`, `cli`, `code`), `changes` as `field => [old, new]`, `context`, and a hash chained to the previous entry.
+- Each entry: `source` (package key or `app`), `action` (`product.updated`), actor, subject, optional scope, `surface` (`atrium`, `web`, `api`, `mcp`, `cortex`, `cli`, `code`), `changes` as `field => [old, new]`, `context`, and a hash chained to the previous entry.
 
 ## Record the application's own events
 

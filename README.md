@@ -130,7 +130,7 @@ Both answer the package's entries, newest first, cursor paginated:
             "id": 42,
             "source": "showroom",
             "action": "product.updated",
-            "surface": "http",
+            "surface": "web",
             "actor": {"id": 1, "label": "Ada Lovelace"},
             "subject": {"type": "product", "id": "7", "label": "Desk lamp"},
             "changes": {"price": [10, 12]},
