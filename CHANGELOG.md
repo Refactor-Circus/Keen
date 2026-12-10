@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.0.2...HEAD)
 
 Released as v3.0.0. Keen follows Keystone 3, which keeps only generic helpers. Keen now owns the suite's audit seams and serves every package's history itself, so packages declare nothing but an optional history rule. See [UPGRADE.md](UPGRADE.md) ("Upgrading to 3.0 from 2.x") for the full mapping and the steps.
 
@@ -24,6 +24,16 @@ Released as v3.0.0. Keen follows Keystone 3, which keeps only generic helpers. K
 ### Removed
 
 - `KeenServiceProvider::boot()` no longer calls `registerCortex()`: Cortex 3 pulls every package itself. The `keen.cortex` config section stays.
+
+## [v3.0.2](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...v3.0.2) - 2026-12-10
+
+### Changed
+
+- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
+
+### Fixed
+
+- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
 
 ## [v2.1.0](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...v2.1.0) - 2026-12-09
 
@@ -107,37 +117,53 @@ Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the 
   - `<x-atrium::audit-trail>`: Keen's History section attaches itself to every package's Atrium screens, so hosts remove their inline trails. For an application's own views, use `<x-keen::audit-trail>` with the same props.
   - `<x-atrium::audit.entries>` and `<x-atrium::audit.changes>`: `<x-keen::audit.entries>` and `<x-keen::audit.changes>`
   - `Plugin::historyNavItem()`: Keen adds a "History" nav item for every package itself
+  
 - `composer.json` conflicts with `refactor-circus/atrium` `<0.1.0`, Atrium releases without the screen registry. Atrium stays a suggestion; `dev-main` installs are not affected.
 
 ### Added
 
 - `keen.tables` names Keen's tables (`entries` => `keen_entries`, `chain` => `keen_chain`); rename them before migrating. `RefactorCircus\Keen\Support\Tables::name()` reads them, and a published config that lists only some keeps the defaults for the rest.
+  
 - `AuditLog::appendMany()` appends many entries in order with one chain lock and one bulk insert.
+  
 - `keen.policies` is documented as the place to swap `AuditEntryModel`'s policy; every model has one there.
+  
 - History in Atrium, with no declaration from the packages:
+  
   - a history page per package: `GET /atrium/history/{package}`, route `atrium.keen.history.show`
   - a "History" nav item per auditing package, in the package's nav group
   - a `keen.history` History section on every Atrium screen. It shows the record's history on a detail screen and the package's on a list screen.
   - a `keen.activity` "Activity" tab on configured screens (by default `roster.organization`, listing what was recorded in the organization)
-
+  
   All of them show only while the package audits and its history rule lets the viewer read it.
+  
 - The components `x-keen::audit-trail` (`source`, `subject`, `scope`, `action`, `limit`, `title`), `x-keen::audit.entries` (`entries`, `withoutSubject`, plus `screen` and `rows` for row sections) and `x-keen::audit.changes` (`changes`).
+  
 - Config `keen.atrium.history`:
+  
   - `screens` (default `['*']`), `slot` (`after`), `exclude` (`['keen.*', 'atrium.*']`) and `tabs` (`['roster.organization' => ['scope' => true]]`)
   - `nav.enabled` (true), `nav.sort` (90), `nav.exclude` (`[]`) and `nav.groups` (Showroom's and PennantPlus's groups)
-
+  
   A bad screen target or slot throws an `InvalidArgumentException` at boot in `local` and `testing`. Elsewhere it is reported once and skipped, and the application boots.
+  
 - Keen's Atrium pages declare the screens `keen.entries`, `keen.entry` and `keen.history`, so other packages can add tabs and sections to them.
+  
 - `composer test` runs `test:without-atrium`, which boots Keen with Atrium unloadable. A `without-atrium` CI job uninstalls Atrium and runs it too.
-
+  
 - Events implementing refactor-circus/keystone's `UnauditedActionEvent` (a per-row or per-page step of a larger job, such as one import row) are not recorded; the Actions the step runs still are.
-
+  
 - Records nothing for a package that turns its auditing off with its `{key}.audit.enabled` config key (refactor-circus/keystone's `Package::audits()`).
+  
 - The audit log for the Refactor Circus suite: every package's actions are recorded from refactor-circus/keystone's shared action events, with field changes, actor, subject, scope and surface, in an append-only hash chain.
+  
 - `Keen::record()` for the application's own events.
+  
 - A JSON API, an MCP server and an Atrium section for reading and recording entries, and the `AuditTrail` every package's history endpoint, tool and screens read through.
+  
 - `keen:verify`, `keen:prune` and `keen:import-roster`.
+  
 - `AuditEntryModel` fires a class-based event for every Eloquent hook (`AuditEntryCreatingEvent`, `AuditEntryCreatedEvent`, ... in `Domains\Audit\Events`, each a refactor-circus/keystone `ModelLifecycleEvent`). They are never recorded as audit entries themselves: recording one entry writes exactly one row.
+  
 
 ### Changed
 
