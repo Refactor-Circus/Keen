@@ -2,11 +2,36 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.0.2...HEAD)
 
+### Changed
+
+- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+
+### Fixed
+
+- Composer could not install any `laravel/mcp` release: Packagist lists `PKSA-88pq-9bwm-q4nh` with a version range that matches every release. `composer.json` now ignores that ID; the issue it describes was fixed in `laravel/mcp` 1.1.0 and 0.9.7.
+
+## [v3.0.2](https://github.com/Refactor-Circus/Keen/compare/v3.0.1...v3.0.2) - 2026-12-10
+
+### Changed
+
+- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
+
+### Fixed
+
+- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
+
+## [v3.0.1](https://github.com/Refactor-Circus/Keen/compare/v3.0.0...v3.0.1) - 2026-12-09
+
+### Changed
+
+- Keen's entries name the surfaces Keystone 3.0.1's `Surface` gives: `web` for a browser Passport signed in with its `CreateFreshApiToken` cookie, `api` for a Passport access token (was `http`). Updates the README example, Boost skill and the MCP server instructions, and requires `refactor-circus/keystone` `^3.0.1`.
+
+## [v3.0.0](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...v3.0.0) - 2026-12-09
+
 Released as v3.0.0. Keen follows Keystone 3, which keeps only generic helpers. Keen now owns the suite's audit seams and serves every package's history itself, so packages declare nothing but an optional history rule. See [UPGRADE.md](UPGRADE.md) ("Upgrading to 3.0 from 2.x") for the full mapping and the steps.
 
 ### Breaking
 
-- Entries name the JSON API surface Keystone 3.0.1's `Surface` gives: `api` for a Passport access token (`http` before) and `web` for a browser Passport signed in with its `CreateFreshApiToken` cookie. Keen requires `refactor-circus/keystone` `^3.0.1`.
 - `refactor-circus/keystone` is required at `^3.0`, and `composer.json`'s branch alias is `3.0.x-dev`. `refactor-circus/cortex` is not required or suggested.
 - The audit seams move from Keystone into Keen, with the same public members and no aliases: `RefactorCircus\Keen\Audit\AuditHooks`, `Audit\History`, `Audit\NullAuditTrail`, `Audit\Contracts\AuditTrail`, `Audit\Contracts\Auditable`, `Audit\Data\AuditEntry`, `Audit\Data\AuditFilter`, `Audit\Data\AuditPage` and `RefactorCircus\Keen\Contracts\UnauditedActionEvent`. `ReadActionEvent` stays in Keystone. Packages that register audit hooks or emit `Auditable` or `UnauditedActionEvent` events now require Keen. Keen binds `AuditTrail` to its own trail and leaves `NullAuditTrail` unbound.
 - Stricter default history authorization. Reading a package's whole history needs the package's rule, the Gate ability `keen.abilities.history` names (`viewAuditLog`) or Keen's `keen.entries.view`, even while the package's own authorization is off. 2.x let any signed-in user read it while the package set no rule and `viewAuditLog` was undefined. One record's history still follows the record's `view` policy, and is allowed while the package's authorization is off and the record's model has no policy.
@@ -24,16 +49,6 @@ Released as v3.0.0. Keen follows Keystone 3, which keeps only generic helpers. K
 ### Removed
 
 - `KeenServiceProvider::boot()` no longer calls `registerCortex()`: Cortex 3 pulls every package itself. The `keen.cortex` config section stays.
-
-## [v3.0.2](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...v3.0.2) - 2026-12-10
-
-### Changed
-
-- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
-
-### Fixed
-
-- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
 
 ## [v2.1.0](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...v2.1.0) - 2026-12-09
 

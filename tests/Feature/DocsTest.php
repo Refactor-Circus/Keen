@@ -436,7 +436,7 @@ it('says stored entries need no data upgrade in the upgrade guide', function ():
 });
 
 it('states v3.0.0 with breaking, added and removed notes pointing at the upgrade guide in the changelog', function (): void {
-    expect(keenDocsRelease('Unreleased'))
+    expect(keenDocsRelease('v3.0.0'))
         ->toContain('v3.0.0')
         ->toContain("### Breaking\n")
         ->toContain("### Added\n")
@@ -445,7 +445,7 @@ it('states v3.0.0 with breaking, added and removed notes pointing at the upgrade
 });
 
 it('lists the breaking changes of v3.0.0 in the changelog', function (): void {
-    expect(keenDocsReleaseSubsection('Unreleased', 'Breaking'))
+    expect(keenDocsReleaseSubsection('v3.0.0', 'Breaking'))
         ->toContain('refactor-circus/keystone')
         ->toContain('^3.0')
         ->toContain('RefactorCircus\\Keen\\Audit')
@@ -456,7 +456,7 @@ it('lists the breaking changes of v3.0.0 in the changelog', function (): void {
 });
 
 it('lists the additions of v3.0.0 in the changelog', function (): void {
-    expect(keenDocsReleaseSubsection('Unreleased', 'Added'))
+    expect(keenDocsReleaseSubsection('v3.0.0', 'Added'))
         ->toContain('Keen::audits()')
         ->toContain('Keen::authorizeHistory()')
         ->toContain('Keen::decidesHistory()')
