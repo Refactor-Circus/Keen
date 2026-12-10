@@ -1,6 +1,16 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.0.2...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.0.3...HEAD)
+
+### Changed
+
+- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+
+### Fixed
+
+- Composer no longer ignores `PKSA-4hy6-m98j-dz9f`, `PKSA-8qx3-n5y5-vvnd`, `PKSA-88pq-9bwm-q4nh`: Packagist has corrected those advisories' version ranges, so the ignore entries are no longer needed.
+
+## [v3.0.3](https://github.com/Refactor-Circus/Keen/compare/v3.0.2...v3.0.3) - 2026-12-10
 
 ### Changed
 
@@ -125,15 +135,20 @@ Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the 
 ### Breaking
 
 - Moved to the Refactor Circus organisation: the package is now `refactor-circus/keen` with the PHP namespace `RefactorCircus\Keen` (it was `jayi/keen` and `JayI\Keen`). Update `composer.json` requirements and `use` statements. Old class names are not kept as aliases, so stored values written under them - polymorphic `*_type` columns, audit subjects, Pennant feature names - need updating to the new names.
+  
 - Actions take Data objects, not arrays: `ListAuditEntriesAction` takes a `ListAuditEntriesData` and `RecordAuditEventAction` a `RecordAuditEventData` (`Domains\Audit\Data`). Their validation moved from the Actions' `rules()` to the Data's, and the `AuditEntriesListing`/`AuditEntriesListed`/`AuditEventRecording` action events carry the Data. `Keen::record()` and the `AuditTrail` are unchanged.
+  
 - `list-audit-entries-tool` answers with the next cursor under `meta.next_cursor` (beside `meta.per_page` and `meta.prev_cursor`), not a top-level `next_cursor`.
+  
 - Keen now owns the history UI that refactor-circus/atrium removed with its screen registry. Each removed piece is replaced as follows; no aliases are kept:
+  
   - the `atrium.history.show` route: `atrium.keen.history.show`, at the same path `/atrium/history/{package}`, so bookmarked URLs keep working
   - `<x-atrium::audit-trail>`: Keen's History section attaches itself to every package's Atrium screens, so hosts remove their inline trails. For an application's own views, use `<x-keen::audit-trail>` with the same props.
   - `<x-atrium::audit.entries>` and `<x-atrium::audit.changes>`: `<x-keen::audit.entries>` and `<x-keen::audit.changes>`
   - `Plugin::historyNavItem()`: Keen adds a "History" nav item for every package itself
   
 - `composer.json` conflicts with `refactor-circus/atrium` `<0.1.0`, Atrium releases without the screen registry. Atrium stays a suggestion; `dev-main` installs are not affected.
+  
 
 ### Added
 
