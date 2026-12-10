@@ -10,9 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use RefactorCircus\Keen\Audit\Data\AuditEntry;
 use RefactorCircus\Keen\Domains\Audit\Exceptions\AuditLogIsAppendOnlyException;
 use RefactorCircus\Keen\Support\Tables;
-use RefactorCircus\Keystone\Audit\Data\AuditEntry;
 use RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents;
 
 /**

@@ -10,6 +10,8 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
 it('answers the audited packages as structured content within its output schema', function (): void {
     config()->set('keen.authorization.enabled', false);
     app(PackageRegistry::class)->register(Package::make('warehouse', 'RefactorCircus\\Keen\\Tests\\Fixtures\\Warehouse')->label('Alpha')->authorization(false));
+    // A package without a history rule is listed only to a viewer with Keen's view ability.
+    $this->actingAs(historyReader());
 
     // mcpTool() fails the test when the answer leaves the tool's output schema.
     $response = mcpTool(ListAuditedPackagesTool::class)->assertOk();

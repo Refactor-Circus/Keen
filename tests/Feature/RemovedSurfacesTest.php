@@ -118,6 +118,7 @@ it('has no ui or atrium config, and keeps every other key', function (): void {
             'redact',
             'ignore',
             'tables',
+            'history',
             'routes',
             'mcp',
             'authorization',

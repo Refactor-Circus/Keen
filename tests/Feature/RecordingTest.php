@@ -5,6 +5,11 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use RefactorCircus\Keen\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\Contracts\Auditable;
+use RefactorCircus\Keen\Audit\Contracts\AuditTrail;
+use RefactorCircus\Keen\Audit\NullAuditTrail;
+use RefactorCircus\Keen\Contracts\UnauditedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditEntryCreatedEvent;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditEventRecordedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
@@ -16,8 +21,9 @@ use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events\ProductRowImp
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events\ProductsListedActionEvent;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events\ProductsSearchedActionEvent;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Models\ProductModel;
-use RefactorCircus\Keystone\Audit\AuditHooks;
+use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ModelLifecycleEvent;
+use RefactorCircus\Keystone\Contracts\ReadActionEvent;
 use RefactorCircus\Keystone\Support\Surface;
 
 it('records another package\'s action with its changes', function (): void {
@@ -47,21 +53,48 @@ it('lists every field of a created record', function (): void {
     expect(AuditEntryModel::query()->sole()->changes)->toMatchArray(['name' => [null, 'Cog'], 'price' => [null, 5]]);
 });
 
-it('does not record reads', function (): void {
-    ProductsListedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
+it('does not record an event marked as a read, whatever its name', function (): void {
+    expect(new ProductsSearchedActionEvent(new ProductModel))->toBeInstanceOf(ReadActionEvent::class);
+
     ProductsSearchedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Gear']));
 
     expect(AuditEntryModel::query()->count())->toBe(0);
 });
 
-it('does not record per-row steps', function (): void {
+it('does not record an event named as a read', function (): void {
+    expect(new ProductsListedActionEvent(new ProductModel))->not->toBeInstanceOf(ReadActionEvent::class);
+
+    ProductsListedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
+
+    expect(AuditEntryModel::query()->count())->toBe(0);
+});
+
+it('does not record per-row steps, marked with Keen\'s UnauditedActionEvent', function (): void {
+    expect(new ProductRowImportedActionEvent(new ProductModel))->toBeInstanceOf(UnauditedActionEvent::class);
+
     ProductRowImportedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
 
     expect(AuditEntryModel::query()->count())->toBe(0);
 });
 
-it('ignores packages and events keen.ignore names', function (): void {
+it('does not record Keen\'s own events', function (): void {
+    $entry = Keen::record('invoice.paid')->save();
+
+    AuditEventRecordedActionEvent::dispatch($entry);
+
+    expect(AuditEntryModel::query()->count())->toBe(1);
+});
+
+it('ignores packages keen.ignore names', function (): void {
     config()->set('keen.ignore', ['shop']);
+
+    ProductCreatedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
+
+    expect(AuditEntryModel::query()->count())->toBe(0);
+});
+
+it('ignores events keen.ignore names', function (): void {
+    config()->set('keen.ignore', [ProductCreatedActionEvent::class]);
 
     ProductCreatedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
 
@@ -70,6 +103,8 @@ it('ignores packages and events keen.ignore names', function (): void {
 
 it('records nothing for a package that turns its auditing off', function (): void {
     config()->set('shop.audit.enabled', false);
+
+    expect(Keen::audits('shop'))->toBeFalse();
 
     ProductCreatedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
 
@@ -80,6 +115,46 @@ it('records nothing for a package that turns its auditing off', function (): voi
     ProductCreatedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Gear']));
 
     expect(AuditEntryModel::query()->count())->toBe(1);
+});
+
+it('records nothing for a package while the bound trail is not available', function (): void {
+    app()->instance(AuditTrail::class, new NullAuditTrail);
+
+    expect(Keen::audits('shop'))->toBeFalse();
+
+    ProductCreatedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
+
+    expect(AuditEntryModel::query()->count())->toBe(0);
+});
+
+it('records the subject and context an Auditable event names', function (): void {
+    $named = ProductModel::query()->create(['name' => 'Named']);
+    $other = ProductModel::query()->create(['name' => 'Other']);
+
+    $event = new class($other, $named) implements ActionFinishedEvent, Auditable
+    {
+        public function __construct(public ProductModel $product, private readonly ProductModel $named) {}
+
+        public function auditSubject(): ProductModel
+        {
+            return $this->named;
+        }
+
+        /**
+         * @return array<string, mixed>
+         */
+        public function auditContext(): array
+        {
+            return ['reason' => 'audit'];
+        }
+    };
+
+    event($event);
+
+    $entry = AuditEntryModel::query()->sole();
+
+    expect($entry->subject_id)->toBe((string) $named->id)
+        ->and($entry->context)->toMatchArray(['reason' => 'audit']);
 });
 
 it('redacts secrets but still records that they changed', function (): void {

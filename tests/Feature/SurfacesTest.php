@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Keen\Audit\Contracts\AuditTrail;
+use RefactorCircus\Keen\Audit\Data\AuditEntry;
+use RefactorCircus\Keen\Audit\Data\AuditFilter;
+use RefactorCircus\Keen\Audit\History;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListAuditEntriesTool;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\RecordAuditEventTool;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ShowAuditEntryTool;
@@ -9,8 +13,7 @@ use RefactorCircus\Keen\Domains\Audit\Services\KeenAuditTrail;
 use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events\ProductCreatedActionEvent;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Models\ProductModel;
-use RefactorCircus\Keystone\Audit\Contracts\AuditTrail;
-use RefactorCircus\Keystone\Audit\Data\AuditFilter;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 it('lists, shows and records entries over the json api', function (): void {
     config()->set('keen.authorization.enabled', false);
@@ -84,18 +87,21 @@ it('answers guests 401 once authorization is on', function (): void {
     $this->getJson('/api/keen/entries')->assertUnauthorized();
 });
 
-it('serves every package\'s history once installed', function (): void {
+it('reads every package\'s history through the trail', function (): void {
     expect(app(AuditTrail::class))->toBeInstanceOf(KeenAuditTrail::class);
 
     $product = ProductModel::query()->create(['name' => 'Cog']);
     ProductCreatedActionEvent::dispatch($product);
     Keen::record('invoice.paid')->save();
 
-    $this->getJson('/shop/history?subject_type='.urlencode(ProductModel::class).'&subject_id='.$product->id)
-        ->assertOk()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.action', 'product.created')
-        ->assertJsonPath('data.0.source', 'shop');
+    $page = app(History::class)->page(app(PackageRegistry::class)->get('shop'), [
+        'subject_type' => ProductModel::class,
+        'subject_id' => (string) $product->id,
+    ]);
+
+    expect($page->toArray())->toMatchArray(['next_cursor' => null])
+        ->and(array_map(fn (AuditEntry $entry): array => [$entry->action, $entry->source], $page->entries))
+        ->toBe([['product.created', 'shop']]);
 });
 
 it('reads the trail by scope', function (): void {

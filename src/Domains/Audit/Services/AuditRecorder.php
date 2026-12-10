@@ -7,13 +7,14 @@ namespace RefactorCircus\Keen\Domains\Audit\Services;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use RefactorCircus\Keen\Audit\AuditHooks;
+use RefactorCircus\Keen\Audit\Contracts\Auditable;
+use RefactorCircus\Keen\Contracts\UnauditedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keystone\Audit\AuditHooks;
-use RefactorCircus\Keystone\Audit\Contracts\Auditable;
+use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Keystone\Contracts\ReadActionEvent;
-use RefactorCircus\Keystone\Contracts\UnauditedActionEvent;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\Surface;
 use ReflectionObject;
@@ -57,6 +58,7 @@ final class AuditRecorder
         private readonly AuditHooks $hooks,
         private readonly PackageRegistry $packages,
         private readonly Repository $config,
+        private readonly Keen $keen,
     ) {}
 
     public function starting(ActionStartingEvent $event): void
@@ -183,8 +185,9 @@ final class AuditRecorder
             return true;
         }
 
-        // A package that turned its auditing off (`{key}.audit.enabled`).
-        if ($package !== null && ! $package->audits()) {
+        // A package that turned its auditing off (`{key}.audit.enabled`), or
+        // a trail that is not available.
+        if ($package !== null && ! $this->keen->audits($package)) {
             return true;
         }
 

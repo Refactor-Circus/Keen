@@ -4,21 +4,24 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keen\Domains\Audit\Services;
 
+use RefactorCircus\Keen\Audit\Contracts\AuditTrail;
+use RefactorCircus\Keen\Audit\Data\AuditFilter;
+use RefactorCircus\Keen\Audit\Data\AuditPage;
 use RefactorCircus\Keen\Domains\Audit\Actions\ListAuditEntriesAction;
 use RefactorCircus\Keen\Domains\Audit\Data\ListAuditEntriesData;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keystone\Audit\Contracts\AuditTrail;
-use RefactorCircus\Keystone\Audit\Data\AuditFilter;
-use RefactorCircus\Keystone\Audit\Data\AuditPage;
 
 /**
- * The audit trail every package reads its history through, once Keen is
- * installed.
+ * The audit trail every package reads its history through.
  */
 final readonly class KeenAuditTrail implements AuditTrail
 {
     public function __construct(private ListAuditEntriesAction $entries) {}
 
+    /**
+     * Always: Keen is installed. Asked on every history request and every
+     * MCP tool listing, so it never touches the schema or the database.
+     */
     public function available(): bool
     {
         return true;

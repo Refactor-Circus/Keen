@@ -34,7 +34,8 @@ Action names are dotted and lower case. Application entries always have source `
 - Audited packages: `GET api/keen/packages` (route `keen.packages.index`) answers `{"data": [{"key", "label"}]}`, the registered packages that audit and whose history rule lets the caller read them, sorted by label then key; never `keen` or `app`. Use it to build a per-package History nav. A guest gets 401 from `auth:api`, and from Keen too while `keen.authorization.enabled` is on (the default).
 - MCP: `list-audit-entries-tool`, `show-audit-entry-tool`, `record-audit-event-tool`, `list-audited-packages-tool`. Each declares an output schema; entries come under `data`, and listings carry `meta.next_cursor` to pass back as `cursor`.
 - Actions take Data objects: `ListAuditEntriesAction` a `ListAuditEntriesData`, `RecordAuditEventAction` a `RecordAuditEventData` (`RefactorCircus\Keen\Domains\Audit\Data`). Build them with `XData::from($input)` for untrusted input (validates) or `new XData(...)`; prefer `Keen::record()` for the application's own events. `ListAuditedPackagesAction::execute($viewer)` takes no Data.
-- Per package: `GET {package prefix}/history` and `list-{package}-history-tool`.
+- Per package: Keen serves every other registered package's `GET {package prefix}/history` (route `{key}.history.index`, behind the package's own route middleware) and adds `list-{key}-history-tool` to its MCP server; packages declare nothing. Both answer `{"data": [...], "next_cursor": ...}`, filtered by `subject_type` + `subject_id`, `action`, `per_page`, `cursor`. Switches: `keen.history.enabled` (`KEEN_HISTORY_ENABLED`), `keen.history.routes`, `keen.history.mcp`, `keen.history.except` (package keys), and each package's `{key}.audit.enabled`. Routes are cached with the application: re-run `php artisan route:cache` after changing `keen.history.*` or installing a package.
+- Who may read a package's whole history: the package's rule (`Keen::authorizeHistory('{key}', fn (?Authenticatable $user, Model|string|null $subject): bool => ...)` from its provider's `boot()`), else the `viewAuditLog` Gate ability (`keen.abilities.history`) asked with the key, else Keen's `keen.entries.view`. One record's history asks the record's `view` policy first. `Keen::audits($package)` tells whether a package is audited (its `{key}.audit.enabled` and an available trail; no query).
 - Keen ships no Blade views or components. A UI reads the API; Atrium v2 is the optional one, and Keen's Atrium module (sources in the repository's `atrium/`, rebuilt with `pnpm build`) is what it shows.
 
 ## OpenAPI and TypeScript client
@@ -50,7 +51,7 @@ Keen requires `laravel/passport`: `keen.routes.middleware` and `keen.mcp.web.mid
 
 ## Config switches
 
-`config/keen.php` follows the suite pattern, in this order after Keen's own keys (`enabled`, `retention_days`, `redact`, `ignore`, `tables`): `routes{enabled,prefix,middleware}`, `mcp{web{enabled,route,middleware},local{enabled,handle}}`, `authorization{enabled}`, `abilities`, `policies`, `cortex{enabled,server,tools}`. Defaults: routes on (`KEEN_ROUTES_ENABLED`), web MCP on at `mcp/keen` (`KEEN_MCP_WEB_ENABLED`), local MCP `php artisan mcp:start keen` only while `APP_ENV=local` (`KEEN_MCP_LOCAL_ENABLED`), authorization on (`KEEN_AUTHORIZATION_ENABLED`), Cortex on (`KEEN_CORTEX_ENABLED`). Routes and web MCP run behind `auth:api`; always keep an authentication middleware there. In code read the authorization switch with `app(PackageRegistry::class)->get('keen')->authorizes()`. `tests/Feature/ConfigPatternTest.php` checks the shipped config with Keystone's `ConfigShape::assertFollowsSuitePattern()`. Tests that need authorization off set `keen.authorization.enabled` to false.
+`config/keen.php` follows the suite pattern, in this order after Keen's own keys (`enabled`, `retention_days`, `redact`, `ignore`, `tables`, `history`): `routes{enabled,prefix,middleware}`, `mcp{web{enabled,route,middleware},local{enabled,handle}}`, `authorization{enabled}`, `abilities`, `policies`, `cortex{enabled,server,tools}`. Defaults: routes on (`KEEN_ROUTES_ENABLED`), web MCP on at `mcp/keen` (`KEEN_MCP_WEB_ENABLED`), local MCP `php artisan mcp:start keen` only while `APP_ENV=local` (`KEEN_MCP_LOCAL_ENABLED`), authorization on (`KEEN_AUTHORIZATION_ENABLED`), Cortex on (`KEEN_CORTEX_ENABLED`). Routes and web MCP run behind `auth:api`; always keep an authentication middleware there. In code read the authorization switch with `app(PackageRegistry::class)->get('keen')->authorizes()`. `tests/Feature/ConfigPatternTest.php` checks the shipped config with Keystone's `ConfigShape::assertFollowsSuitePattern()`. Tests that need authorization off set `keen.authorization.enabled` to false.
 
 ## Tables
 
@@ -58,7 +59,7 @@ The log is `keen_entries` and the chain head `keen_chain`. Rename them under `ke
 
 ## Teach Keen about your own models
 
-Use `RefactorCircus\Keystone\Audit\AuditHooks` (`label`, `snapshot`, `subject`, `context`, `scope`, `redact`), or implement `RefactorCircus\Keystone\Audit\Contracts\Auditable` on an action event.
+Use `RefactorCircus\Keen\Audit\AuditHooks` (`label`, `snapshot`, `subject`, `context`, `scope`, `redact`) from a provider's `boot()`, or implement `RefactorCircus\Keen\Audit\Contracts\Auditable` on an action event. Per-row steps of a larger job implement `RefactorCircus\Keen\Contracts\UnauditedActionEvent` and are not recorded. Keen 3 owns these seams (they were Keystone's in 2.x; see the package's `UPGRADE.md`), so code that uses them requires `refactor-circus/keen`.
 
 ## Operate
 

@@ -75,6 +75,38 @@ jobs:
         if: runner.os == 'Windows'
         run: vendor/bin/pest --exclude-testsuite=Browser
 
+  # laravel/mcp is suggest-only: Keen must boot, and resolve McpHooks and
+  # Keen, on an install without it.
+  without-mcp:
+    runs-on: ubuntu-latest
+
+    name: Without laravel/mcp
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: 8.5
+          extensions: dom, curl, libxml, mbstring, zip, fileinfo, sqlite, pdo_sqlite, bcmath, intl, sockets, sodium
+          ini-values: error_reporting=E_ALL
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies without laravel/mcp
+        run: |
+          composer update --prefer-stable --prefer-dist --no-interaction --no-progress --no-scripts
+          composer remove --dev laravel/mcp --no-interaction --no-progress --no-scripts
+          composer run prepare
+
+      - name: Fail if laravel/mcp is still installed
+        run: "! composer show laravel/mcp"
+
+      - name: Boot without laravel/mcp
+        run: vendor/bin/pest tests/Feature/BootWithoutMcpTest.php
+
   # Regenerates openapi.json and the TypeScript client and fails when either
   # differs from what is committed. This is the authoritative check of the
   # generated TypeScript; OpenApiTest only compares the stamp.

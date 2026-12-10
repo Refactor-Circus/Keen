@@ -2,6 +2,28 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...main)
 
+Released as v3.0.0. Keen follows Keystone 3, which keeps only generic helpers. Keen now owns the suite's audit seams and serves every package's history itself, so packages declare nothing but an optional history rule. See [UPGRADE.md](UPGRADE.md) ("Upgrading to 3.0 from 2.x") for the full mapping and the steps.
+
+### Breaking
+
+- `refactor-circus/keystone` is required at `^3.0`, and `composer.json`'s branch alias is `3.0.x-dev`. `refactor-circus/cortex` is not required or suggested.
+- The audit seams move from Keystone into Keen, with the same public members and no aliases: `RefactorCircus\Keen\Audit\AuditHooks`, `Audit\History`, `Audit\NullAuditTrail`, `Audit\Contracts\AuditTrail`, `Audit\Contracts\Auditable`, `Audit\Data\AuditEntry`, `Audit\Data\AuditFilter`, `Audit\Data\AuditPage` and `RefactorCircus\Keen\Contracts\UnauditedActionEvent`. `ReadActionEvent` stays in Keystone. Packages that register audit hooks or emit `Auditable` or `UnauditedActionEvent` events now require Keen. Keen binds `AuditTrail` to its own trail and leaves `NullAuditTrail` unbound.
+- Stricter default history authorization. Reading a package's whole history needs the package's rule, the Gate ability `keen.abilities.history` names (`viewAuditLog`) or Keen's `keen.entries.view`, even while the package's own authorization is off. 2.x let any signed-in user read it while the package set no rule and `viewAuditLog` was undefined. One record's history still follows the record's `view` policy, and is allowed while the package's authorization is off and the record's model has no policy.
+- Keen serves a history route, `GET {prefix}/history` (`{key}.history.index`, behind the package's own route middleware), and adds a `list-{key}-history-tool` to the MCP server of every registered package other than itself, including packages that never served history. Packages no longer declare them. They answer 2.1's `{"data": [...], "next_cursor": ...}`. History routes are cached with the application: re-run `php artisan route:cache` after upgrading, after changing `keen.history.*` and after installing a package.
+- The audited packages listing, `GET {prefix}/packages` and `list-audited-packages-tool`, hides the packages whose history rule refuses the viewer, and with the stricter default, every package without a rule from a viewer without `keen.entries.view` or `viewAuditLog`. Keen's JSON API, MCP server, `openapi.json` and client are otherwise unchanged.
+
+### Added
+
+- `Keen::audits($package)`: whether the package's `{key}.audit.enabled` is on and the bound audit trail is available, without a query (`Keen::audits()` takes a `Package` or a registered key).
+- `Keen::authorizeHistory()`, `Keen::decidesHistory()` and `Keen::allowsHistory()`: a package sets the rule for reading its history from its provider's `boot()`, one per package key, kept by the new `RefactorCircus\Keen\Audit\HistoryRules` singleton.
+- Every registered package's history route, `{key}.history.index` at `GET {prefix}/history`, including packages registered after Keen boots.
+- Every registered package's `list-{key}-history-tool`, listed on its MCP server while history is on and `Keen::audits()` is true. An `McpHooks::description()` callback can change its description per package.
+- The `keen.history` config section, before `routes`: `enabled` (`KEEN_HISTORY_ENABLED`), `routes`, `mcp` (all on by default) and `except` (package keys served neither).
+
+### Removed
+
+- `KeenServiceProvider::boot()` no longer calls `registerCortex()`: Cortex 3 pulls every package itself. The `keen.cortex` config section stays.
+
 ## [v2.1.0](https://github.com/Refactor-Circus/Keen/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Keen 2.1 follows Atrium 2.1, which rebuilds its front end on Nuxt 4 (moving the shared module API to `2.0`) and signs its API in through Laravel Passport. Keen's Atrium module is rebuilt against the 2.1 SDK, and Keen's JSON API and MCP route move to Passport's `auth:api` by default, so the Atrium page's Passport cookie reaches them.
