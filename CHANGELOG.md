@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v2.1.0...main)
 
-Keen v3.0.0 (unreleased) follows Keystone 3, which keeps only generic helpers. Keen now owns the suite's audit seams and serves every package's history itself, so packages declare nothing but an optional history rule. See [UPGRADE.md](UPGRADE.md) ("Upgrading to 3.0 from 2.x") for the full mapping and the steps.
+Released as v3.0.0. Keen follows Keystone 3, which keeps only generic helpers. Keen now owns the suite's audit seams and serves every package's history itself, so packages declare nothing but an optional history rule. See [UPGRADE.md](UPGRADE.md) ("Upgrading to 3.0 from 2.x") for the full mapping and the steps.
 
 ### Breaking
 
