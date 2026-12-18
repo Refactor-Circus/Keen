@@ -11,7 +11,7 @@ Install Keen and every action of every suite package (Atrium, Cortex, Impex, Pen
 Keen owns the suite's audit seams: the audit hooks, the `Auditable` and `UnauditedActionEvent` contracts, the audit trail and history authorization. A package that registers audit hooks, emits `Auditable` or `UnauditedActionEvent` events, or sets a history rule must require refactor-circus/keen; one that only announces its actions needs Keystone alone. Upgrading from 2.x? See [UPGRADE.md](UPGRADE.md).
 
 - **Append-only and hash-chained.** Each entry's hash covers the one before it, so editing or removing any entry breaks the chain. `php artisan keen:verify` finds the first altered entry.
-- **Secrets never reach the log.** Passwords, tokens, client secrets and private keys are redacted, as is anything a package or your config names; a redacted field still shows that it changed.
+- **Secrets never reach the log.** Passwords, tokens, client secrets and private keys are redacted everywhere, as is anything a package or your config names, scoped to the models it was named for; a redacted field still shows that it changed.
 - **A JSON API and MCP.** Read and record entries over the JSON API or the MCP server (and so from Cortex agents). Keen ships no Blade screens: a front end reads the log through the committed OpenAPI document and the generated TypeScript client `@refactor-circus/keen-client`.
 - **Every package keeps its own history.** Once Keen is installed, it serves each registered package's `GET {prefix}/history` route and adds a `list-{key}-history-tool` to its MCP server, both showing that package's own entries, and `GET {prefix}/packages` lists the packages whose history the caller may read. Packages declare nothing for this (see "Package history").
 - **Atrium v2 is the optional UI.** Keen ships its own [Atrium](https://github.com/Refactor-Circus/Atrium) v2 front-end module: the audit log pages, every package's History page, section and Activity tab, read from this API. It is JavaScript only, prebuilt in `dist/atrium/` and declared in `composer.json` under `extra.atrium`; Atrium v2 finds it and loads it once the keen integration is active (configured under Atrium's `atrium.integrations.keen` keys). Keen does not require Atrium, and has no Atrium PHP.
@@ -276,7 +276,27 @@ app(AuditHooks::class)
     ->snapshot(RoleModel::class, fn (RoleModel $role) => ['permissions' => $role->permissions->pluck('name')->all()])
     ->context(fn (object $event, ?Model $subject) => ['impersonator' => ...])
     ->scope(fn (object $event, array $models, ?Model $subject) => $models['organization'] ?? null)
-    ->redact('client_secret');
+    ->redactFor(RoleModel::class, 'invite_email', 'settings.webhook_url')
+    ->redactEverywhere('signing_key');
+```
+
+### Redaction
+
+Redaction is scoped to the subject, so one package never hides another package's data:
+
+- `redactFor(Model::class, ...$fields)` hides those fields only in entries about a model of that class or a subclass: its snapshots (and so the `changes` of its diffs), and the `changes` and `context` of every entry whose subject it is, including entries recorded with `Keen::record()` or the JSON API whose `subject_type` names the class or its morph alias. Use it for your own models' personal data.
+- `redactEverywhere(...$fields)` hides those fields in every entry, whatever its subject. Use it only for names that are secret wherever they appear, such as credentials.
+- `redact(...$fields)` is deprecated: it is the same as `redactEverywhere()`, so generic names (`value`, `name`, `note`) hide other packages' fields too. Move each name to `redactFor()`, or to `redactEverywhere()` if it really is a secret everywhere. It is removed in the next major.
+
+A plain name (`email`) matches that key at any depth; a dotted name (`settings.webhook_url`) matches only that path from the root of the snapshot, `changes` or `context`. A redacted field is kept as a hash, so the entry still shows that it changed, as `[redacted]` on both sides. Passwords, remember tokens, `token`, `token_hash`, `client_secret`, `private_key` and `secret` are always redacted everywhere.
+
+An application redacts through `keen.redact`: a list entry applies everywhere, a model class key only to that class:
+
+```php
+'redact' => [
+    'signing_key',
+    App\Models\Patient::class => ['diagnosis', 'contact.phone'],
+],
 ```
 
 An action event can also name its subject and context itself by implementing Keen's `Auditable`, when Keen's guess (the first model among the event's public properties) is wrong:

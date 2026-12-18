@@ -59,7 +59,9 @@ Keen never loads its migrations itself: publish them with `php artisan vendor:pu
 
 ## Teach Keen about your own models
 
-Use `RefactorCircus\Keen\Audit\AuditHooks` (`label`, `snapshot`, `subject`, `context`, `scope`, `redact`) from a provider's `boot()`, or implement `RefactorCircus\Keen\Audit\Contracts\Auditable` on an action event. Per-row steps of a larger job implement `RefactorCircus\Keen\Contracts\UnauditedActionEvent` and are not recorded. Keen 3 owns these seams (they were Keystone's in 2.x; see the package's `UPGRADE.md`), so code that uses them requires `refactor-circus/keen`.
+Use `RefactorCircus\Keen\Audit\AuditHooks` (`label`, `snapshot`, `subject`, `context`, `scope`, `redactFor`, `redactEverywhere`) from a provider's `boot()`, or implement `RefactorCircus\Keen\Audit\Contracts\Auditable` on an action event. Per-row steps of a larger job implement `RefactorCircus\Keen\Contracts\UnauditedActionEvent` and are not recorded. Keen 3 owns these seams (they were Keystone's in 2.x; see the package's `UPGRADE.md`), so code that uses them requires `refactor-circus/keen`.
+
+Redact your own models' personal data with `redactFor(Model::class, ...$fields)`: it applies only to entries about that model (its snapshots, and the `changes` and `context` of entries whose subject it is). `redactEverywhere(...$fields)` applies to every entry; keep it for names that are secret everywhere. `redact()` is deprecated and global, so a generic name there (`value`, `note`) hides every other package's field of that name. A dotted name (`contact.phone`) matches that path from the root; a plain name any depth. `keen.redact` takes list entries (global) and model class keys (scoped).
 
 ## Operate
 

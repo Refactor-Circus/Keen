@@ -14,6 +14,6 @@ depends on: 1
 files: config/keen.php, README.md, UPGRADE.md, CHANGELOG.md, resources/boost/skills/keen-development/SKILL.md
 criteria: 7, 8, 9
 
-- [ ] 2.1 Write tests: existing `DocsTest`/`ConfigPatternTest` cover shape; no new test beyond the config read in group 1
-- [ ] 2.2 Update the config banner, README, UPGRADE.md, CHANGELOG Unreleased and the Boost skill
-- [ ] 2.3 Run composer test:unit; all green, then composer test
+- [x] 2.1 Write tests: existing `DocsTest`/`ConfigPatternTest` cover shape; no new test beyond the config read in group 1
+- [x] 2.2 Update the config banner, README, UPGRADE.md, CHANGELOG Unreleased and the Boost skill
+- [x] 2.3 Run composer test:unit; all green, then composer test

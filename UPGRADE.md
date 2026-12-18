@@ -1,5 +1,17 @@
 # Upgrade guide
 
+## Scoped redaction (3.x)
+
+`AuditHooks::redact()` is deprecated. It redacts a field name in every entry of every package, so a package that redacts a generic name (`value`, `name`, `note`) hides other packages' audit data. It keeps working, unchanged, until the next major.
+
+| Before | After |
+| --- | --- |
+| `$hooks->redact('email', 'phone')` for your own models' fields | `$hooks->redactFor(ContactModel::class, 'email', 'phone')`, once per model whose fields they are |
+| `$hooks->redact('signing_key')` for a name that is secret wherever it appears | `$hooks->redactEverywhere('signing_key')` |
+| `'redact' => ['diagnosis']` in `config/keen.php`, meant for one model | `'redact' => [Patient::class => ['diagnosis']]` (list entries stay global) |
+
+`redactFor()` covers the model's snapshots and the `changes` and `context` of every entry whose subject is that model or a subclass. Context a package adds to entries about other subjects is not covered by it; to hide such a value, redact its exact path with `redactEverywhere('contact.phone')`, since a dotted name matches only that path from the root. Entries already in the log are not changed.
+
 ## Upgrading to 3.0 from 2.x
 
 Keen 3.0 is built on Keystone 3.0, which keeps only generic helpers. The audit seams Keystone 2.x held (audit hooks, the `Auditable` and `UnauditedActionEvent` contracts, the audit trail and its data, the history authorization) now live in Keen. Keen also serves every package's history route and MCP tool itself, so packages no longer declare them.

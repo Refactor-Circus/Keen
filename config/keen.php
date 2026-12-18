@@ -19,9 +19,14 @@ return [
     |                 log keeps working.
     | retention_days: `php artisan keen:prune` deletes entries older than this;
     |                 schedule it. Null keeps entries forever.
-    | redact:         Extra field names never written to the log. Passwords,
-    |                 remember tokens, tokens, client secrets and private keys
-    |                 are always redacted, as is anything a package redacts.
+    | redact:         Extra field names never written to the log. A list entry
+    |                 (`'ssn'`) is redacted in every entry; a model class key
+    |                 (`Patient::class => ['diagnosis']`) only in entries about
+    |                 that model or a subclass. A dotted name (`contact.phone`)
+    |                 matches that path from the root, a plain name any depth.
+    |                 Passwords, remember tokens, tokens, client secrets and
+    |                 private keys are always redacted, as is anything a
+    |                 package redacts (scoped to its own models).
     | ignore:         Package keys (`impex`) or action event classes never
     |                 recorded.
     |

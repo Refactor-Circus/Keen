@@ -2,6 +2,20 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.1.0...HEAD)
 
+### Added
+
+- `AuditHooks::redactFor(Model::class, ...$fields)` redacts fields only in entries about that model or a subclass: its snapshots, and the `changes` and `context` of entries whose subject it is (a model, or a `subject_type` naming the class or its morph alias). `AuditHooks::redactEverywhere(...$fields)` is the explicit global rule, and `AuditHooks::redactedFor($subject)` lists the fields redacted for a subject.
+- A dotted redaction name (`contact.phone`) matches only that path from the root of a snapshot, `changes` or `context`; a plain name still matches at any depth.
+- `keen.redact` accepts model class keys (`Patient::class => ['diagnosis']`), scoped like `redactFor()`; list entries stay global.
+
+### Fixed
+
+- One package's redaction rule no longer hides another package's field of the same name: packages that move to `redactFor()` redact only their own models' fields. Until they do, `redact()` keeps its global behaviour.
+
+### Deprecated
+
+- `AuditHooks::redact()`, which redacts a name in every package's entries. Use `redactFor()` for a package's own models, or `redactEverywhere()` for names that are secret everywhere. It is removed in the next major.
+
 ### Changed
 
 - Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
