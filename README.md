@@ -21,8 +21,11 @@ Keen owns the suite's audit seams: the audit hooks, the `Auditable` and `Unaudit
 ```bash
 composer require refactor-circus/keen
 php artisan passport:install
+php artisan vendor:publish --tag="keen-migrations"
 php artisan migrate
 ```
+
+Keen never runs its migrations from the package: publish them into your application's `database/migrations`, then migrate. Set any custom table names under `keen.tables` (see below) before you migrate.
 
 Keen's JSON API and MCP route are signed in through [Laravel Passport](https://laravel.com/docs/passport), which Keen requires: their default middleware is `['api', 'auth:api']`. Finish Passport's install as its docs say:
 
