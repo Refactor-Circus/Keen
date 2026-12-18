@@ -5,9 +5,9 @@ depends on: none
 files: src/Audit/AuditHooks.php, src/Domains/Audit/Services/Snapshots.php, src/Domains/Audit/Services/AuditRecorder.php, tests/Unit/AuditHooksTest.php, tests/Feature/RedactionTest.php
 criteria: 1, 2, 3, 4, 5, 6, 7
 
-- [ ] 1.1 Write tests: unit tests for `redactFor()`, `redactEverywhere()`, `redact()`, `redacted()`, `redactedFor()`; feature tests for scoped redaction in changes and context, the cross-package case, `Keen::record()` with a model and a subject type, global rules, dotted paths and the keyed `keen.redact` form
-- [ ] 1.2 Implement `AuditHooks` methods, `Snapshots` per-class and per-path matching, `AuditRecorder::write()` subject class
-- [ ] 1.3 Run composer test:unit; all green
+- [x] 1.1 Write tests: unit tests for `redactFor()`, `redactEverywhere()`, `redact()`, `redacted()`, `redactedFor()`; feature tests for scoped redaction in changes and context, the cross-package case, `Keen::record()` with a model and a subject type, global rules, dotted paths and the keyed `keen.redact` form
+- [x] 1.2 Implement `AuditHooks` methods, `Snapshots` per-class and per-path matching, `AuditRecorder::write()` subject class
+- [x] 1.3 Run composer test:unit; all green
 
 ## Group 2: Documentation
 depends on: 1

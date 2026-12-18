@@ -82,3 +82,24 @@ it('filters by scope', function (): void {
     expect($filter->scopeType)->toBe(ProductModel::class)
         ->and($filter->scopeId)->toBe('3');
 });
+
+it('keeps class-scoped redaction apart from the global list', function (): void {
+    $hooks = (new AuditHooks)
+        ->redactFor(ProductModel::class, 'name', 'email')
+        ->redactFor(ProductModel::class, 'email')
+        ->redactFor(User::class, 'nickname')
+        ->redactEverywhere('pin');
+
+    expect($hooks->redacted())->toBe(['pin'])
+        ->and($hooks->redactedFor(ProductModel::class))->toBe(['pin', 'name', 'email'])
+        ->and($hooks->redactedFor(new ProductModel))->toBe(['pin', 'name', 'email'])
+        ->and($hooks->redactedFor(new class extends User {}))->toBe(['pin', 'nickname'])
+        ->and($hooks->redactedFor('unknown'))->toBe(['pin']);
+});
+
+it('keeps the deprecated redact() global', function (): void {
+    $hooks = (new AuditHooks)->redact('code')->redactEverywhere('code', 'pin');
+
+    expect($hooks->redacted())->toBe(['code', 'pin'])
+        ->and($hooks->redactedFor(ProductModel::class))->toBe(['code', 'pin']);
+});
