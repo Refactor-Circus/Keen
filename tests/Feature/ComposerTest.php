@@ -25,7 +25,7 @@ it('builds on keystone 3', function (): void {
 });
 
 it('is the 3.0 line', function (): void {
-    expect((array) ((array) composerManifest()['extra'])['branch-alias'])->toBe(['dev-main' => '3.0.x-dev']);
+    expect((array) ((array) composerManifest()['extra'])['branch-alias'])->toBe(['dev-main' => '3.1.x-dev']);
 });
 
 it('names cortex in no require, require-dev, suggest or conflict', function (string $section): void {
