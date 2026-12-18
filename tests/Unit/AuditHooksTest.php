@@ -46,8 +46,8 @@ it('merges context and redacted fields', function (): void {
     $hooks = (new AuditHooks)
         ->context(fn (): array => ['impersonator' => 'ada'])
         ->context(fn (): array => ['transfer' => 7])
-        ->redact('secret', 'token')
-        ->redact('token');
+        ->redactEverywhere('secret', 'token')
+        ->redactEverywhere('token');
 
     expect($hooks->contextFor(new stdClass, null))->toBe(['impersonator' => 'ada', 'transfer' => 7])
         ->and($hooks->redacted())->toBe(['secret', 'token']);
@@ -97,9 +97,6 @@ it('keeps class-scoped redaction apart from the global list', function (): void 
         ->and($hooks->redactedFor('unknown'))->toBe(['pin']);
 });
 
-it('keeps the deprecated redact() global', function (): void {
-    $hooks = (new AuditHooks)->redact('code')->redactEverywhere('code', 'pin');
-
-    expect($hooks->redacted())->toBe(['code', 'pin'])
-        ->and($hooks->redactedFor(ProductModel::class))->toBe(['code', 'pin']);
+it('has no redact() of its own: redaction is scoped or explicitly global', function (): void {
+    expect(method_exists(AuditHooks::class, 'redact'))->toBeFalse();
 });

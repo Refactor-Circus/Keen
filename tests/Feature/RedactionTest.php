@@ -60,8 +60,8 @@ it('redacts by a subject type given as a class or a morph alias', function (): v
     ]);
 });
 
-it('redacts a field everywhere only when asked to, and through the deprecated redact()', function (): void {
-    app(AuditHooks::class)->redactEverywhere('pin')->redact('code');
+it('redacts a field everywhere only when asked to', function (): void {
+    app(AuditHooks::class)->redactEverywhere('pin')->redactEverywhere('code');
     $organization = OrganizationModel::query()->create(['name' => 'Acme', 'slug' => 'acme']);
 
     $withSubject = Keen::record('member.verified')->on($organization)->with(['pin' => '1234', 'code' => 'x'])->save();

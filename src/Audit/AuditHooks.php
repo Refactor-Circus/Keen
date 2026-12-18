@@ -162,19 +162,6 @@ final class AuditHooks
         return $this;
     }
 
-    /**
-     * Fields whose values never reach the log in any entry, whatever its
-     * subject: the same as `redactEverywhere()`.
-     *
-     * @deprecated Redacts across every package's entries. Use `redactFor()`
-     *             for a package's own models, or `redactEverywhere()` when a
-     *             name is secret everywhere. Removed in the next major.
-     */
-    public function redact(string ...$fields): self
-    {
-        return $this->redactEverywhere(...$fields);
-    }
-
     public function labelFor(Model $model): ?string
     {
         foreach ($this->labels as $class => $label) {

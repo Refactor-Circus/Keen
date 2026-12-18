@@ -66,36 +66,33 @@ return [
     | History
     |--------------------------------------------------------------------------
     |
-    | Keen serves every other installed package's audit history, so packages
-    | declare nothing: a JSON route, `GET {prefix}/history` named
-    | `{key}.history.index`, in the package's own route group and behind its
-    | own `routes.middleware`, and a `list-{key}-history-tool` on its MCP
-    | server. Keen serves none for itself.
+    | Keen serves no other package's history by itself: each package opts in.
+    | A package calls Keen::historyRoutes('{key}') inside its own route group,
+    | giving `GET {prefix}/history` named `{key}.history.index` behind its
+    | own `routes.middleware`, and spreads Keen::historyTools('{key}') into
+    | its MCP server's tools, giving `list-{key}-history-tool`. Each is served
+    | only while the package's own flag, `{key}.keen.history.routes` or
+    | `{key}.keen.history.mcp`, is exactly `true` (absent is off); packages
+    | turn them on only for signed-in or staff surfaces.
     |
-    | enabled: Serve history at all. On by default (KEEN_HISTORY_ENABLED).
-    | routes:  Serve each package's history route.
-    | mcp:     Add the history tool to each package's MCP server.
-    | except:  Package keys (`billing`) served neither.
+    | enabled: The host's kill switch: off, no package serves its history
+    |          route or tool, whatever its flags (KEEN_HISTORY_ENABLED).
     |
-    | A package's own `{key}.audit.enabled` set to false hides its tool and
-    | makes its route answer 404; its `{key}.routes.enabled` set to false
-    | serves no route. Reading a package's whole history needs the package's
-    | own rule (Keen::authorizeHistory()), the `history` ability or Keen's
-    | `view` ability (see Authorization). The route authenticates with the
-    | package's middleware, so keep an authentication middleware such as
-    | `auth:api` in every package's `routes.middleware`.
+    | Every read needs a signed-in user, even on a package whose own
+    | authorization is off; then the package's rule (Keen::authorizeHistory()),
+    | the record's policy, the `history` ability or Keen's `view` ability
+    | (see Authorization) decides. A package's `{key}.audit.enabled` set to
+    | false hides its tool and makes its route answer 404. Keep an
+    | authentication middleware such as `auth:api` in a package's
+    | `routes.middleware` when it serves its history route.
     |
-    | Routes are read once at boot and cached with the application: re-run
-    | `php artisan route:cache` after changing these keys or installing a
-    | package.
+    | Routes are read once when they load and cached with the application:
+    | re-run `php artisan route:cache` after changing these keys.
     |
     */
 
     'history' => [
         'enabled' => filter_var(env('KEEN_HISTORY_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'routes' => true,
-        'mcp' => true,
-        'except' => [],
     ],
 
     /*
@@ -177,9 +174,9 @@ return [
     | - `record`: record events through the API and MCP (default
     |   `keen.entries.record`).
     | - `history`: the Gate ability asked per source (`viewAuditLog` by
-    |   default), which every package's history route asks too before
-    |   `view`; whoever it allows for a source reads that source's entries.
-    |   Null stops asking it.
+    |   default), which every package's history route and tool ask too
+    |   before `view`; whoever it allows for a source reads that source's
+    |   entries. Null stops asking it.
     |
     | People may always read entries they made or that are about them.
     |

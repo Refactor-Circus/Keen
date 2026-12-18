@@ -6,16 +6,26 @@ namespace RefactorCircus\Keen;
 
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Routing\Router;
+use InvalidArgumentException;
 use RefactorCircus\Keen\Audit\Contracts\AuditTrail;
 use RefactorCircus\Keen\Audit\HistoryRules;
 use RefactorCircus\Keen\Domains\Audit\Data\PendingAuditEntry;
+use RefactorCircus\Keen\Domains\Audit\Http\Controllers\HistoryController;
+use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
+use RefactorCircus\Keystone\Mcp\Tool;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
  * Keen's entry point for application code and the suite's packages.
+ *
+ * Keen serves no other package's history by itself: a package opts in with
+ * `historyRoutes()` in its route group and `historyTools()` in its MCP
+ * server, behind its `{key}.keen.history.{routes,mcp}` flags.
  *
  * It holds no state of its own: a package is looked up by key on every call,
  * the history rules live in `HistoryRules` and the bound `AuditTrail` is
@@ -86,6 +96,73 @@ class Keen
     public function allowsHistory(Package|string $package, ?Authenticatable $user, Model|string|null $subject = null): bool
     {
         return $this->rules->allows($this->package($package)->key, $user, $subject);
+    }
+
+    /**
+     * Whether the package serves its history on the surface, `routes` or
+     * `mcp`: only while the host's `keen.history.enabled` is on and the
+     * package's own `{key}.keen.history.{surface}` config key is exactly
+     * `true`. An absent flag, or any value but the boolean `true`, is off.
+     * `historyRoutes()` and `historyTools()` ask it; packages rarely need to.
+     * Any surface but `routes` or `mcp` throws.
+     */
+    public function servesHistory(Package|string $package, string $surface): bool
+    {
+        if ($surface !== 'routes' && $surface !== 'mcp') {
+            throw new InvalidArgumentException("History is served on the routes or mcp surface, not [{$surface}].");
+        }
+
+        $package = $this->package($package);
+
+        return $this->packages->get('keen')->flag('history.enabled', true)
+            && $this->container->make(Repository::class)->get($package->configKey('keen.history.'.$surface)) === true;
+    }
+
+    /**
+     * Register the package's history route, `GET history` named
+     * `history.index`, in the route group it is called from: call it inside
+     * the package's own API group (its routes file, loaded with
+     * `loadApiRoutesFrom()`), so the route is `{key}.history.index` under the
+     * package's prefix and behind its middleware. Registers nothing unless
+     * `servesHistory($package, 'routes')`; read when the routes load, so
+     * `route:cache` freezes it.
+     *
+     *     Keen::historyRoutes('billing');
+     */
+    public function historyRoutes(Package|string $package): void
+    {
+        $package = $this->package($package);
+
+        if (! $this->servesHistory($package, 'routes')) {
+            return;
+        }
+
+        $this->container->make(Router::class)
+            ->get('history', HistoryController::class)
+            ->name('history.index')
+            ->defaults('package', $package->key);
+    }
+
+    /**
+     * The package's history tool, `list-{key}-history-tool`, for its own MCP
+     * server: one new tool while `servesHistory($package, 'mcp')` and
+     * `audits($package)`, else none. Spread it into the server's tools in
+     * its `createContext()`, so it is decided again for every context:
+     *
+     *     public function createContext(): ServerContext
+     *     {
+     *         $this->tools = [...self::TOOLS, ...Keen::historyTools('billing')];
+     *
+     *         return parent::createContext();
+     *     }
+     *
+     * @return list<Tool>
+     */
+    public function historyTools(Package|string $package): array
+    {
+        $package = $this->package($package);
+
+        return $this->servesHistory($package, 'mcp') && $this->audits($package) ? [new ListHistoryTool($package)] : [];
     }
 
     private function package(Package|string $package): Package
