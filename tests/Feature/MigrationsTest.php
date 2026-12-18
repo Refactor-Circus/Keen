@@ -5,6 +5,12 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
 use RefactorCircus\Keen\KeenServiceProvider;
+use RefactorCircus\Keen\Tests\Concerns\PublishesIntoScratchPaths;
+
+// vendor:publish writes into the host's database/ and config/: a scratch
+// copy of each, never Testbench's skeleton, whose migrations the suite's
+// other parallel workers run.
+uses(PublishesIntoScratchPaths::class);
 
 /**
  * The package's own migration files, by name.

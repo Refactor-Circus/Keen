@@ -318,9 +318,13 @@ it('imports the audit seams from keen in the readme', function (): void {
         ->toContain(UnauditedActionEvent::class);
 });
 
-it('documents the history route and tool keen adds to every package in the readme', function (): void {
+it('documents the history route and tool a package opts in to in the readme', function (): void {
     expect(keenDocsFile('README.md'))
         ->toContain('## Package history')
+        ->toContain("Keen::historyRoutes('billing');")
+        ->toContain("...Keen::historyTools('billing')")
+        ->toContain('Keen::servesHistory(')
+        ->toContain('public function createContext(): ServerContext')
         ->toContain('GET {prefix}/history')
         ->toContain('{key}.history.index')
         ->toContain('list-{key}-history-tool')
@@ -329,14 +333,68 @@ it('documents the history route and tool keen adds to every package in the readm
         ->toContain('Auditing is turned off for this package.');
 });
 
-it('documents the keen.history switches in the readme', function (): void {
-    expect(keenDocsFile('README.md'))
+it('documents the kill switch and the package flags, and none of the removed switches, in the readme', function (): void {
+    $readme = keenDocsFile('README.md');
+
+    expect($readme)
         ->toContain('keen.history.enabled')
-        ->toContain('keen.history.routes')
-        ->toContain('keen.history.mcp')
-        ->toContain('keen.history.except')
         ->toContain('KEEN_HISTORY_ENABLED')
+        ->toContain('{key}.keen.history.routes')
+        ->toContain('{key}.keen.history.mcp')
         ->toContain('{key}.audit.enabled');
+
+    expect(str_replace(['{key}.keen.history.routes', '{key}.keen.history.mcp'], '', $readme))
+        ->not->toContain('keen.history.routes')
+        ->not->toContain('keen.history.mcp')
+        ->not->toContain('keen.history.except');
+});
+
+it('documents the opt-in history and the hardened authorization to agents', function (string $path): void {
+    expect(keenDocsFile($path))
+        ->toContain('Keen::historyRoutes(')
+        ->toContain('Keen::historyTools(')
+        ->toContain('{key}.keen.history')
+        ->not->toContain('keen.history.except')
+        ->not->toContain('`redact()` is deprecated');
+})->with('agent documents');
+
+it('documents no redact() but the removal in the readme', function (): void {
+    expect(keenDocsFile('README.md'))
+        ->toContain('There is no `redact()`')
+        ->not->toContain('`redact(...$fields)`');
+});
+
+it('maps the 4.0 removals with package adoption steps in the upgrade guide', function (): void {
+    $upgrade = keenDocsFile('UPGRADE.md');
+    $start = strpos($upgrade, "## Upgrading to 4.0 from 3.x\n");
+
+    expect($start)->not->toBeFalse('UPGRADE.md has no ## Upgrading to 4.0 from 3.x section');
+
+    $section = substr($upgrade, (int) $start, (int) strpos($upgrade, "\n## Upgrading to 3.0", (int) $start) - (int) $start);
+
+    expect($section)
+        ->toContain('### Steps for packages')
+        ->toContain('### Steps for applications')
+        ->toContain("Keen::historyRoutes('billing');")
+        ->toContain("...Keen::historyTools('billing')")
+        ->toContain('{key}.keen.history.routes')
+        ->toContain('{key}.keen.history.mcp')
+        ->toContain('keen.history.except')
+        ->toContain('redactFor(')
+        ->toContain('redactEverywhere(')
+        ->toContain('php artisan route:cache');
+});
+
+it('notes the 4.0 breaking changes under Unreleased in the changelog', function (): void {
+    expect(keenDocsReleaseSubsection('Unreleased', 'Breaking'))
+        ->toContain('McpHooks')
+        ->toContain('Keen::historyRoutes()')
+        ->toContain('Keen::historyTools()')
+        ->toContain('keen.history.except')
+        ->toContain('guest')
+        ->toContain('AuditHooks::redact()');
+
+    expect(keenDocsRelease('Unreleased'))->toContain('4.0.0')->toContain('UPGRADE.md');
 });
 
 it('documents keen::authorizeHistory() with an example and keen::audits() in the readme', function (): void {

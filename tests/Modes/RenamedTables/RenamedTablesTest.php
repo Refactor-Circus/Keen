@@ -63,7 +63,9 @@ it('lists, shows and records entries over the json api and mcp', function (): vo
     app(UpdateProductAction::class)->execute($product, ['name' => 'Sprocket', 'price' => 120]);
     $entry = Keen::record('invoice.paid')->on($product)->save();
 
-    $this->actingAs(user());
+    // The product has no policy, so its history needs the package's: Keen's
+    // view ability, even while Keen's own authorization is off.
+    $this->actingAs(historyReader());
 
     $this->getJson('/api/keen/entries?source=app')->assertOk()->assertJsonPath('data.0.id', $entry->id);
     $this->getJson("/api/keen/entries/{$entry->id}")->assertOk()->assertJsonPath('data.action', 'invoice.paid');

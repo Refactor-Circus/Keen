@@ -20,12 +20,12 @@ it('requires no suite package but keystone', function (): void {
         ->toBe(['refactor-circus/keystone']);
 });
 
-it('builds on keystone 3', function (): void {
-    expect((array) composerManifest()['require'])->toHaveKey('refactor-circus/keystone', '^3.0.1');
+it('builds on keystone 4', function (): void {
+    expect((array) composerManifest()['require'])->toHaveKey('refactor-circus/keystone', '^4.0');
 });
 
-it('is the 3.0 line', function (): void {
-    expect((array) ((array) composerManifest()['extra'])['branch-alias'])->toBe(['dev-main' => '3.1.x-dev']);
+it('is the 4.0 line', function (): void {
+    expect((array) ((array) composerManifest()['extra'])['branch-alias'])->toBe(['dev-main' => '4.0.x-dev']);
 });
 
 it('names cortex in no require, require-dev, suggest or conflict', function (string $section): void {

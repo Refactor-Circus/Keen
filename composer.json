@@ -20,7 +20,7 @@
     ],
     "require": {
         "php": "^8.5",
-        "refactor-circus/keystone": "^3.0.1",
+        "refactor-circus/keystone": "^4.0",
         "laravel/framework": "^13.46",
         "laravel/passport": "^13.12"
     },
@@ -128,7 +128,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "3.1.x-dev"
+            "dev-main": "4.0.x-dev"
         }
     },
     "config": {
