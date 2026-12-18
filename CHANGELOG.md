@@ -2,7 +2,18 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.1.0...HEAD)
 
+Breaking: the next release is a major, 4.0.0. See "Upgrading to 4.0 from 3.x" in [UPGRADE.md](UPGRADE.md).
+
+### Breaking
+
+- Keen no longer serves other packages' history. It registers no `list-{key}-history-tool` through Keystone's `McpHooks` and loads no `GET {prefix}/history` (`{key}.history.index`) into other packages' route groups. A package that wants them opts in with `Keen::historyRoutes()` and `Keen::historyTools()` and turns on its `{key}.keen.history.routes` / `{key}.keen.history.mcp` flags; until it does, it serves no history.
+- `keen.history.routes`, `keen.history.mcp` and `keen.history.except` are removed. `keen.history.enabled` (`KEEN_HISTORY_ENABLED`) stays, as the host's kill switch over every package's history route and tool.
+- `History::allows()` always refuses a guest, also on a package whose authorization is off (which let a guest read a record's history on a public package before). A record whose model has no policy is no longer readable by any signed-in user while the package's authorization is off: it needs the package's rule, the `viewAuditLog` Gate ability or `keen.entries.view`, like the whole history.
+- `AuditHooks::redact()` is removed. Use `redactFor()` for a package's own models, or `redactEverywhere()` for names that are secret everywhere.
+
 ### Added
+
+- `Keen::historyRoutes(Package|string $package)`, `Keen::historyTools(Package|string $package)` and `Keen::servesHistory(Package|string $package, string $surface)`: the building blocks a package uses to serve its own history route and MCP tool, behind its `{key}.keen.history.{routes,mcp}` flags (read strictly: only `true` serves).
 
 - `AuditHooks::redactFor(Model::class, ...$fields)` redacts fields only in entries about that model or a subclass: its snapshots, and the `changes` and `context` of entries whose subject it is (a model, or a `subject_type` naming the class or its morph alias). `AuditHooks::redactEverywhere(...$fields)` is the explicit global rule, and `AuditHooks::redactedFor($subject)` lists the fields redacted for a subject.
 - A dotted redaction name (`contact.phone`) matches only that path from the root of a snapshot, `changes` or `context`; a plain name still matches at any depth.
@@ -10,11 +21,7 @@
 
 ### Fixed
 
-- One package's redaction rule no longer hides another package's field of the same name: packages that move to `redactFor()` redact only their own models' fields. Until they do, `redact()` keeps its global behaviour.
-
-### Deprecated
-
-- `AuditHooks::redact()`, which redacts a name in every package's entries. Use `redactFor()` for a package's own models, or `redactEverywhere()` for names that are secret everywhere. It is removed in the next major.
+- One package's redaction rule no longer hides another package's field of the same name: packages that use `redactFor()` redact only their own models' fields.
 
 ### Changed
 

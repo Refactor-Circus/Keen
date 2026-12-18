@@ -8,7 +8,7 @@ Packages decide whether they serve their audit history, and on which surfaces, i
 
 1. Keen registers no tool through Keystone's `McpHooks` and loads no route into any other package's group: a registered package that calls no building block has no `{key}.history.index` route and no `list-{key}-history-tool`.
 2. `Keen::historyRoutes($package)`, called inside a package's route group, registers `GET history` named `history.index` (so `{key}.history.index` under the group's prefix and middleware), with the `package` route default and the invokable `HistoryController`, while `Keen::servesHistory($package, 'routes')` is true; otherwise it registers nothing.
-3. `Keen::historyTools($package)` returns `[ListHistoryTool]` for the package while `Keen::servesHistory($package, 'mcp')` and `Keen::audits($package)` are true, else `[]`; spread into a server's tools from `boot()` it is listed (directly or behind tool search) and answers as before.
+3. `Keen::historyTools($package)` returns `[ListHistoryTool]` for the package while `Keen::servesHistory($package, 'mcp')` and `Keen::audits($package)` are true, else `[]`; spread into a server's tools in `createContext()` it is listed (directly or behind tool search) and answers as before.
 4. `Keen::servesHistory($package, $surface)` is true only while `keen.history.enabled` is on and `{key}.keen.history.{surface}` is exactly `true`; an absent or non-boolean flag is off; an unknown surface throws `InvalidArgumentException`; an unknown key throws `UnknownPackageException`. The facade documents all three methods.
 5. `keen.history` holds only `enabled`; `routes`, `mcp` and `except` are gone, and the config banner documents the master switch and the package flag convention.
 6. `History::allows()` refuses a guest on a package whose authorization is off, with and without a subject (also through the route: 401, and the tool: `Unauthorized.`).
@@ -34,9 +34,11 @@ Packages decide whether they serve their audit history, and on which surfaces, i
   Keen::historyRoutes('billing');
 
   // BillingServer
-  protected function boot(): void
+  public function createContext(): ServerContext
   {
-      $this->tools = [...$this->tools, ...Keen::historyTools('billing')];
+      $this->tools = [...self::TOOLS, ...Keen::historyTools('billing')];
+
+      return parent::createContext();
   }
 
   // config/billing.php
@@ -53,5 +55,5 @@ Packages decide whether they serve their audit history, and on which surfaces, i
 
 ## Risks and open questions
 
-- Tools added in a server's `boot()` are not in its `TOOLS` constant, so Keystone's `Package::tools()` (and Cortex, which reads it) does not see the history tool. Decided during build, pending owner review: history stays an MCP-server tool; a package wanting it in Cortex can add it there itself.
+- Tools added in a server's `createContext()` are not in its `TOOLS` constant, so Keystone's `Package::tools()` (and Cortex, which reads it) does not see the history tool. Decided during build, pending owner review: history stays an MCP-server tool; a package wanting it in Cortex can add it there itself.
 - A guest-facing package that keeps its flags off loses nothing; a staff package that forgets the flag silently serves no history. The upgrade guide calls this out.

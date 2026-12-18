@@ -1,6 +1,6 @@
 id: 2026-12-18-1750-history-is-opt-in-per-package
 title: 'History is opt-in per package'
-status: in-progress
+status: done
 created: '2026-12-18 17:50'
 standards:
   refactor-circus/standards:

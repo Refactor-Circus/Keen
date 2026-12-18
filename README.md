@@ -13,7 +13,7 @@ Keen owns the suite's audit seams: the audit hooks, the `Auditable` and `Unaudit
 - **Append-only and hash-chained.** Each entry's hash covers the one before it, so editing or removing any entry breaks the chain. `php artisan keen:verify` finds the first altered entry.
 - **Secrets never reach the log.** Passwords, tokens, client secrets and private keys are redacted everywhere, as is anything a package or your config names, scoped to the models it was named for; a redacted field still shows that it changed.
 - **A JSON API and MCP.** Read and record entries over the JSON API or the MCP server (and so from Cortex agents). Keen ships no Blade screens: a front end reads the log through the committed OpenAPI document and the generated TypeScript client `@refactor-circus/keen-client`.
-- **Every package keeps its own history.** Once Keen is installed, it serves each registered package's `GET {prefix}/history` route and adds a `list-{key}-history-tool` to its MCP server, both showing that package's own entries, and `GET {prefix}/packages` lists the packages whose history the caller may read. Packages declare nothing for this (see "Package history").
+- **Every package can serve its own history.** A package opts in with two building blocks: `Keen::historyRoutes()` adds `GET {prefix}/history` to its own route group and `Keen::historyTools()` adds `list-{key}-history-tool` to its own MCP server, both showing that package's own entries, behind the package's `{key}.keen.history.*` flags. Keen injects nothing into other packages. `GET {prefix}/packages` lists the packages whose history the caller may read (see "Package history").
 - **Atrium v2 is the optional UI.** Keen ships its own [Atrium](https://github.com/Refactor-Circus/Atrium) v2 front-end module: the audit log pages, every package's History page, section and Activity tab, read from this API. It is JavaScript only, prebuilt in `dist/atrium/` and declared in `composer.json` under `extra.atrium`; Atrium v2 finds it and loads it once the keen integration is active (configured under Atrium's `atrium.integrations.keen` keys). Keen does not require Atrium, and has no Atrium PHP.
 
 ## Installation
@@ -92,7 +92,7 @@ Both surfaces are on by default. The shared sections of `config/keen.php` follow
 | `keen.mcp.local.enabled` (`php artisan mcp:start keen`) | `true` only while `APP_ENV=local` | `KEEN_MCP_LOCAL_ENABLED` |
 | `keen.authorization.enabled` | `true` | `KEEN_AUTHORIZATION_ENABLED` |
 | `keen.cortex.enabled` | `true` | `KEEN_CORTEX_ENABLED` |
-| `keen.history.enabled` (every other package's history, see "Package history") | `true` | `KEEN_HISTORY_ENABLED` |
+| `keen.history.enabled` (kill switch for every package's history route and tool, see "Package history") | `true` | `KEEN_HISTORY_ENABLED` |
 
 The JSON API and web MCP run behind Passport's `auth:api` by default; whatever guard you use, keep an authentication middleware in `keen.routes.middleware` and `keen.mcp.web.middleware`. The top-level `keen.enabled` still turns recording off.
 
@@ -115,14 +115,45 @@ Filters: `source` (a package key or `app`), `action` (exact, or a prefix ending 
 
 A package is listed while it is registered with refactor-circus/keystone, `Keen::audits()` is true for it and the caller may read its whole history (its `Keen::authorizeHistory()` rule, else `viewAuditLog`, else `keen.entries.view`; see "Package history"). Keen itself and the application's `app` source are never listed. The list is sorted by label, then key, and is not paginated. A guest gets 401 from `auth:api`, and from Keen too while `keen.authorization.enabled` is on (the default).
 
-The MCP tool `list-audited-packages-tool` answers the same items as structured content. Each package's own entries come from its `GET {package prefix}/history` endpoint and `list-{key}-history-tool` tool, or from `GET {prefix}/entries?source={key}`.
+The MCP tool `list-audited-packages-tool` answers the same items as structured content. Each package's own entries come from its `GET {package prefix}/history` endpoint and `list-{key}-history-tool` tool when the package serves them, or from `GET {prefix}/entries?source={key}`.
 
 ## Package history
 
-For every package registered with refactor-circus/keystone other than Keen itself, Keen serves the package's history, and the package calls nothing:
+Keen serves no other package's history by itself. A package opts in, surface by surface, with two building blocks, and a host keeps one kill switch:
 
-- `GET {prefix}/history`, route `{key}.history.index`, in the package's own API group: under its `routes.prefix` and behind its `routes.middleware`. Keep an authentication middleware such as `auth:api` in every package's `routes.middleware`. A package registered after Keen boots gets its route too.
-- `list-{key}-history-tool` on the package's MCP server, with the same filters, the same authorization and the same answer as structured content.
+- `Keen::historyRoutes('{key}')`, called inside the package's own API route group, registers `GET {prefix}/history`, route `{key}.history.index`, under its `routes.prefix` and behind its `routes.middleware`. Keep an authentication middleware such as `auth:api` in the `routes.middleware` of a package that serves it.
+- `Keen::historyTools('{key}')` returns `list-{key}-history-tool` for the package's own MCP server (or `[]`), with the same filters, the same authorization and the same answer as structured content.
+
+Each is served only while the package's own flag is exactly `true`: `{key}.keen.history.routes` for the route, `{key}.keen.history.mcp` for the tool. An absent flag, or any value but the boolean `true`, is off. `Keen::servesHistory('{key}', 'routes')` (or `'mcp'`) reads them, together with the host's `keen.history.enabled`. Turn the flags on only for signed-in or staff surfaces; a public package (an endpoint with authorization off and no authentication middleware) leaves them off.
+
+A package wires them up like this:
+
+```php
+// config/billing.php: on for a staff API
+'keen' => [
+    'history' => [
+        'routes' => filter_var(env('BILLING_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+        'mcp' => filter_var(env('BILLING_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+],
+
+// The package's routes file, loaded into its API group with $this->loadApiRoutesFrom(...)
+use RefactorCircus\Keen\Facades\Keen;
+
+Keen::historyRoutes('billing');
+
+// The package's MCP server
+use Laravel\Mcp\Server\ServerContext;
+use RefactorCircus\Keen\Facades\Keen;
+
+public function createContext(): ServerContext
+{
+    $this->tools = [...self::TOOLS, ...Keen::historyTools('billing')];
+    // Behind tool search: $this->tools = [ToolSearch::class => [...self::TOOLS, ...Keen::historyTools('billing')]];
+
+    return parent::createContext();
+}
+```
 
 Both answer the package's entries, newest first, cursor paginated:
 
@@ -145,31 +176,29 @@ Both answer the package's entries, newest first, cursor paginated:
 }
 ```
 
-Filters: `subject_type` with `subject_id` for one record's history (one without the other is a 422), `action`, `per_page`, and the previous page's `next_cursor` as `cursor`. A guest gets 401 and a refused caller 403 (the tool answers `Unauthorized.`). While no audit log is available the route answers 404 `{"message": "No audit log is available."}`; while the package's `{key}.audit.enabled` is off, 404 `{"message": "Auditing is turned off for this package."}`, and its tool is not listed. The tool answers the same messages as errors.
+Filters: `subject_type` with `subject_id` for one record's history (one without the other is a 422), `action`, `per_page`, and the previous page's `next_cursor` as `cursor`. A guest gets 401 and a refused caller 403 (the tool answers `Unauthorized.`). While no audit log is available the route answers 404 `{"message": "No audit log is available."}`; while the package's `{key}.audit.enabled` is off, 404 `{"message": "Auditing is turned off for this package."}`, and `Keen::historyTools()` returns no tool. The tool answers the same messages as errors.
 
 | Key | Default | Does |
 |---|---|---|
-| `keen.history.enabled` | `true` (`KEEN_HISTORY_ENABLED`) | Serve other packages' history at all |
-| `keen.history.routes` | `true` | Serve each package's history route |
-| `keen.history.mcp` | `true` | Add the history tool to each package's MCP server |
-| `keen.history.except` | `[]` | Package keys (`billing`) served neither |
+| `keen.history.enabled` | `true` (`KEEN_HISTORY_ENABLED`) | The host's kill switch: off, no package serves its history route or tool |
+| `{key}.keen.history.routes` | off unless the package sets it | The package serves its history route |
+| `{key}.keen.history.mcp` | off unless the package sets it | The package offers its history tool |
 
-A package's own `{key}.audit.enabled` set to false hides its tool and makes its route answer 404, and its `{key}.routes.enabled` set to false serves no route. `keen.routes.enabled` turns off Keen's own JSON API only, never other packages' history routes.
+A package's own `{key}.routes.enabled` set to false serves no route. `keen.routes.enabled` turns off Keen's own JSON API only, never other packages' history routes.
 
-History routes are cached with the application: Keen reads `keen.history.*` once at boot, so a cached route file ignores later changes to it, and a package registered after the cache was built has no history route. Re-run `php artisan route:cache` after changing `keen.history.*` or registering a package. The tool is decided again on every request.
+History routes are cached with the application: `Keen::historyRoutes()` reads `keen.history.*` and the package's flags when the routes load, so a cached route file ignores later changes to them. Re-run `php artisan route:cache` after changing `keen.history.*`, a package's flags, or registering a package. The tool is decided again on every request.
 
 ### Who may read a package's history
 
 The first of these that applies decides, for the route and the tool alike:
 
-1. A guest is refused while the package's authorization (`{key}.authorization.enabled`) is on.
+1. A guest is always refused, whatever the package's authorization (`{key}.authorization.enabled`), rule or abilities say.
 2. The package's own rule, set with `Keen::authorizeHistory()`. Only `true` allows.
 3. For one record's history, when the record's model has a policy: `view` on the record, or `viewAny` on its class once the record is gone.
-4. For one record's history, allowed while the package's authorization is off. A package's whole history is never read this way.
-5. The Gate ability `keen.abilities.history` names (`viewAuditLog` by default; null or `''` skips it), asked with the package key, when the Gate defines it.
-6. Keen's `view` ability (`keen.abilities.view`, default `keen.entries.view`), through Keystone's `Permissions`.
+4. The Gate ability `keen.abilities.history` names (`viewAuditLog` by default; null or `''` skips it), asked with the package key, when the Gate defines it.
+5. Keen's `view` ability (`keen.abilities.view`, default `keen.entries.view`), through Keystone's `Permissions`.
 
-So without a rule or a `viewAuditLog` definition, reading a package's whole history needs `keen.entries.view`. A package that guards its API with its own permission usually gives its history the same rule, from its service provider's `boot()`:
+One record whose model has no policy is decided like the whole history, by steps 4 and 5, even while the package's authorization is off. So without a rule or a `viewAuditLog` definition, reading a package's whole history needs `keen.entries.view`. A package that guards its API with its own permission usually gives its history the same rule, from its service provider's `boot()`:
 
 ```php
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -286,7 +315,8 @@ Redaction is scoped to the subject, so one package never hides another package's
 
 - `redactFor(Model::class, ...$fields)` hides those fields only in entries about a model of that class or a subclass: its snapshots (and so the `changes` of its diffs), and the `changes` and `context` of every entry whose subject it is, including entries recorded with `Keen::record()` or the JSON API whose `subject_type` names the class or its morph alias. Use it for your own models' personal data.
 - `redactEverywhere(...$fields)` hides those fields in every entry, whatever its subject. Use it only for names that are secret wherever they appear, such as credentials.
-- `redact(...$fields)` is deprecated: it is the same as `redactEverywhere()`, so generic names (`value`, `name`, `note`) hide other packages' fields too. Move each name to `redactFor()`, or to `redactEverywhere()` if it really is a secret everywhere. It is removed in the next major.
+
+There is no `redact()`: Keen 4 removed it (see UPGRADE.md).
 
 A plain name (`email`) matches that key at any depth; a dotted name (`settings.webhook_url`) matches only that path from the root of the snapshot, `changes` or `context`. A redacted field is kept as a hash, so the entry still shows that it changed, as `[redacted]` on both sides. Passwords, remember tokens, `token`, `token_hash`, `client_secret`, `private_key` and `secret` are always redacted everywhere.
 

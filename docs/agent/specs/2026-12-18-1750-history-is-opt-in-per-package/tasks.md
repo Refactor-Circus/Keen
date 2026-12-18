@@ -14,6 +14,6 @@ depends on: 1
 files: README.md, UPGRADE.md, CHANGELOG.md, AGENTS.md, CLAUDE.md, resources/boost/skills/keen-development/SKILL.md, tests/Feature/DocsTest.php, docs/agent/standards-feedback.md
 criteria: 9, 10
 
-- [ ] 2.1 Write tests: update `DocsTest` for the building blocks, the flag convention and the removed switches
-- [ ] 2.2 Update README, UPGRADE.md, CHANGELOG, AGENTS.md/CLAUDE.md, the Boost skill and the standards feedback
-- [ ] 2.3 Run composer test:unit; all green, then composer test
+- [x] 2.1 Write tests: update `DocsTest` for the building blocks, the flag convention and the removed switches
+- [x] 2.2 Update README, UPGRADE.md, CHANGELOG, AGENTS.md/CLAUDE.md, the Boost skill and the standards feedback
+- [x] 2.3 Run composer test:unit; all green, then composer test
