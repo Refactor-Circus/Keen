@@ -72,6 +72,10 @@ abstract class TestCase extends Orchestra
 
     protected function defineEnvironment($app): void
     {
+        if (method_exists($this, 'usePublishScratchPaths')) {
+            $this->usePublishScratchPaths($app);
+        }
+
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('database.default', 'testing');
         // The Shop fixture stands for a public package: its authorization is
