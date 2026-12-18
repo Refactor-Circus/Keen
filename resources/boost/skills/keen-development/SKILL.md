@@ -55,7 +55,7 @@ Keen requires `laravel/passport`: `keen.routes.middleware` and `keen.mcp.web.mid
 
 ## Tables
 
-The log is `keen_entries` and the chain head `keen_chain`. Rename them under `keen.tables` (`entries`, `chain`) before migrating; in package code ask `RefactorCircus\Keen\Support\Tables::name('entries')`, never a literal name.
+Keen never loads its migrations itself: publish them with `php artisan vendor:publish --tag=keen-migrations`, then `php artisan migrate`. An application that already ran them from the package (before 3.1) copies them with their original names instead (`cp vendor/refactor-circus/keen/database/migrations/*.php database/migrations/`), since publishing re-dates them. The log is `keen_entries` and the chain head `keen_chain`. Rename them under `keen.tables` (`entries`, `chain`) before migrating; in package code ask `RefactorCircus\Keen\Support\Tables::name('entries')`, never a literal name.
 
 ## Teach Keen about your own models
 
