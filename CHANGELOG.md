@@ -1,16 +1,29 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.0.3...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Keen/compare/v3.1.0...HEAD)
 
 ### Changed
 
 - Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
-
+  
 - Keen no longer loads its migrations from the package: it only publishes them, under the `keen` and `keen-migrations` tags. A new install runs `php artisan vendor:publish --tag="keen-migrations"`, then `php artisan migrate`. See "Upgrading to v3.1.0" for applications that already ran them.
+  
 
 ### Fixed
 
 - Composer no longer ignores `PKSA-4hy6-m98j-dz9f`, `PKSA-8qx3-n5y5-vvnd`, `PKSA-88pq-9bwm-q4nh`: Packagist has corrected those advisories' version ranges, so the ignore entries are no longer needed.
+
+### Upgrading to v3.1.0
+
+- Keen's migrations no longer run from `vendor/`. An application that already ran them from the package must **not** run `php artisan vendor:publish --tag=keen-migrations`: publishing gives every file a new date, so `php artisan migrate` would try to create `keen_entries` and `keen_chain` again. Copy the files with their original names instead, so the `migrations` table already lists them: `cp vendor/refactor-circus/keen/database/migrations/*.php database/migrations/`. `php artisan migrate:status` then shows them as ran. Copy migrations added by later Keen releases by name too, since publishing would also re-date the ones already copied.
+- A new install publishes them: `php artisan vendor:publish --tag="keen-migrations"`, then `php artisan migrate`.
+
+## [v3.1.0](https://github.com/Refactor-Circus/Keen/compare/v3.0.3...v3.1.0) - 2026-12-18
+
+### Changed
+
+- Keen no longer loads its migrations from the package: it only publishes them, under the `keen` and `keen-migrations` tags. A new install runs `php artisan vendor:publish --tag="keen-migrations"`, then `php artisan migrate`. See "Upgrading to v3.1.0" for applications that already ran them.
+- `main` is aliased as `3.1.x-dev`.
 
 ### Upgrading to v3.1.0
 
