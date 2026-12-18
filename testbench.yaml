@@ -8,6 +8,8 @@ providers:
   - Workbench\App\Providers\WorkbenchServiceProvider
 
 migrations:
+  # Keen only publishes its migrations, so the workbench lists them itself.
+  - database/migrations
   - workbench/database/migrations
 
 seeders:
