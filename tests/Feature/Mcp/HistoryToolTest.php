@@ -135,11 +135,11 @@ describe('the listing', function (): void {
         expect(Keen::historyTools('billing'))->toBe([]);
     });
 
-    it('adds no tool to any package\'s server through McpHooks', function (): void {
+    it('adds no tool to the tools a package declares', function (): void {
         $registry = app(PackageRegistry::class);
 
-        expect(app(McpHooks::class)->toolsFor($registry->get('shop')))->toBe([])
-            ->and(app(McpHooks::class)->toolsFor($registry->get('billing')))->toBe([]);
+        expect($registry->get('shop')->tools())->toBe([PingShopTool::class])
+            ->and($registry->get('billing')->tools())->not->toContain(ListHistoryTool::class);
     });
 
     it('appears and disappears as shop.audit.enabled flips between two calls in one process', function (): void {

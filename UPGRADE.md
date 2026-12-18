@@ -4,6 +4,8 @@
 
 Keen 4 stops injecting history into other packages, requires a signed-in user for every history read, and removes the global `AuditHooks::redact()`. Nothing is deprecated first: each change below is a removal.
 
+Keen 4.0 needs `refactor-circus/keystone` `^4.0`: require both together, `composer require refactor-circus/keen:^4.0 refactor-circus/keystone:^4.0`.
+
 | Keen 3.x | Keen 4.0 |
 | --- | --- |
 | Keen added `GET {prefix}/history` (`{key}.history.index`) to every package's route group | The package calls `Keen::historyRoutes('{key}')` inside its own route group and sets `{key}.keen.history.routes` to `true` |
