@@ -1,6 +1,6 @@
 id: 2026-12-18-1414-scope-redaction-rules-to-their-subject
 title: 'Scope redaction rules to their subject'
-status: in-progress
+status: done
 created: '2026-12-18 14:14'
 standards:
   refactor-circus/standards:
