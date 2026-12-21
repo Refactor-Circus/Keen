@@ -174,7 +174,7 @@ it('uses the labels, snapshots, context and scope packages register', function (
         ->snapshot(ProductModel::class, fn (ProductModel $model): array => ['price_band' => $model->price > 10 ? 'high' : 'low'])
         ->context(fn (): array => ['impersonator' => 'grace'])
         ->scope(fn (): ProductModel => $scope)
-        ->redact('price');
+        ->redactFor(ProductModel::class, 'price');
 
     app(UpdateProductAction::class)->execute($product, ['price' => 50]);
 

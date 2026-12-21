@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /*
- * Criterion 18: config/keen.php's `history` section, which switches the
- * history route and tool Keen serves for every other package.
+ * config/keen.php's `history` section: only the host's kill switch for the
+ * history routes and tools packages opt in to.
  */
 
 function keenConfigPath(): string
@@ -70,13 +70,8 @@ it('lists the history section before routes', function (): void {
         ->and(array_search('history', $keys, true))->toBeLessThan(array_search('routes', $keys, true));
 });
 
-it('serves history on every surface and excepts no package by default', function (): void {
-    expect(config('keen.history'))->toBe([
-        'enabled' => true,
-        'routes' => true,
-        'mcp' => true,
-        'except' => [],
-    ]);
+it('holds only the kill switch, on by default', function (): void {
+    expect(config('keen.history'))->toBe(['enabled' => true]);
 });
 
 it('reads KEEN_HISTORY_ENABLED as a boolean', function (string $value, bool $enabled): void {
@@ -94,11 +89,9 @@ it('reads KEEN_HISTORY_ENABLED as a boolean', function (string $value, bool $ena
 it('documents the history section in its banner', function (): void {
     $banner = historyBanner();
 
-    expect($banner)->toContain('History', 'history', '{key}.audit.enabled', 'route:cache', 'auth:api');
-
-    foreach (['enabled', 'routes', 'mcp', 'except'] as $key) {
-        expect($banner)->toContain($key.':');
-    }
+    expect($banner)->toContain('History', 'enabled:', '{key}.audit.enabled', 'route:cache', 'auth:api')
+        ->toContain('Keen::historyRoutes(', 'Keen::historyTools(', '{key}.keen.history.routes', '{key}.keen.history.mcp', 'signed-in user')
+        ->not->toContain('routes:', 'mcp:', 'except:');
 });
 
 it('keeps the cortex section', function (): void {

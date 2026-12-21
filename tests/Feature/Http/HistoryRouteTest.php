@@ -17,10 +17,11 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Testing\FakePermissions;
 
 /*
- * Keen serves `GET {routePrefix}/history` (`{key}.history.index`) for every
- * registered package but itself, in the package's own route group. The Shop
- * fixture (prefix `shop`, middleware `api`) and the Billing fixture (prefix
- * `billing`, middleware `api`, `auth:api`) declare nothing about history.
+ * A package serves `GET {routePrefix}/history` (`{key}.history.index`) by
+ * calling `Keen::historyRoutes()` in its own route group, behind its
+ * `{key}.keen.history.routes` flag. The Shop fixture (prefix `shop`,
+ * middleware `api` only, authorization off) and the Billing fixture (prefix
+ * `billing`, middleware `api`, `auth:api`) both opt in.
  */
 
 uses(RebootsWithConfig::class);
@@ -81,19 +82,43 @@ describe('the route (criterion 10, 26)', function (): void {
             ->and($billing?->defaults)->toBe(['package' => 'billing']);
     });
 
-    it('serves a package registered after boot', function (): void {
-        expect(namedRoute('ledger.history.index'))->toBeNull();
-
+    it('serves no route for a registered package that does not opt in', function (): void {
         app(PackageRegistry::class)->register(Package::make('ledger', 'RefactorCircus\\Keen\\Tests\\Fixtures\\Ledger'));
+
+        expect(namedRoute('ledger.history.index'))->toBeNull()
+            ->and(array_filter(
+                Router::getRoutes()->getRoutes(),
+                fn (Route $route): bool => $route->uri() === 'ledger/history',
+            ))->toBe([]);
+    });
+
+    it('registers the route in the group Keen::historyRoutes() is called from', function (): void {
+        config()->set('ledger.keen.history.routes', true);
+        app(PackageRegistry::class)->register(Package::make('ledger', 'RefactorCircus\\Keen\\Tests\\Fixtures\\Ledger'));
+
+        Router::prefix('books')->middleware(['api', 'auth:api'])->name('ledger.')->group(function (): void {
+            Keen::historyRoutes('ledger');
+        });
 
         $route = namedRoute('ledger.history.index');
 
         expect($route)->not->toBeNull()
-            ->and($route?->uri())->toBe('ledger/history')
+            ->and($route?->uri())->toBe('books/history')
             ->and($route?->gatherMiddleware())->toBe(['api', 'auth:api'])
             ->and($route?->defaults)->toBe(['package' => 'ledger'])
             ->and($route?->getAction('uses'))->toBe(HistoryController::class.'@__invoke');
     });
+
+    it('registers nothing from Keen::historyRoutes() while the package\'s flag is not exactly true', function (mixed $flag): void {
+        config()->set('ledger.keen.history.routes', $flag);
+        app(PackageRegistry::class)->register(Package::make('ledger', 'RefactorCircus\\Keen\\Tests\\Fixtures\\Ledger'));
+
+        Router::prefix('ledger')->name('ledger.')->group(function (): void {
+            Keen::historyRoutes('ledger');
+        });
+
+        expect(namedRoute('ledger.history.index'))->toBeNull();
+    })->with([false, 'true', 1, null]);
 
     it('serves no history for keen itself', function (): void {
         expect(namedRoute('keen.history.index'))->toBeNull()
@@ -178,6 +203,17 @@ describe('the answer (criterion 11)', function (): void {
         $this->getJson(shopHistory())->assertUnauthorized();
     });
 
+    it('answers 401 to a guest asking for one record on a package with authorization off and no auth middleware', function (): void {
+        $product = ProductModel::query()->create(['name' => 'Cog', 'price' => 1]);
+        app(UpdateProductAction::class)->execute($product, ['price' => 2]);
+
+        expect(app(PackageRegistry::class)->get('shop')->authorizes())->toBeFalse()
+            ->and(app(PackageRegistry::class)->get('shop')->routeMiddleware())->toBe(['api']);
+
+        $this->getJson(shopHistory(['subject_type' => ProductModel::class, 'subject_id' => $product->id]))
+            ->assertUnauthorized();
+    });
+
     it('answers 403 to a signed-in user History::allows() refuses', function (): void {
         FakePermissions::install();
 
@@ -235,12 +271,21 @@ describe('authorization off (criterion 9b, D-010)', function (): void {
         $this->actingAs(user())->getJson(shopHistory())->assertForbidden();
     });
 
-    it('still serves one record\'s history while the package\'s authorization is off', function (): void {
+    it('refuses one record\'s history without a policy to a user who may not read the package\'s', function (): void {
         FakePermissions::install();
         $product = ProductModel::query()->create(['name' => 'Cog', 'price' => 1]);
         app(UpdateProductAction::class)->execute($product, ['price' => 2]);
 
         $this->actingAs(user())
+            ->getJson(shopHistory(['subject_type' => ProductModel::class, 'subject_id' => $product->id]))
+            ->assertForbidden();
+    });
+
+    it('serves one record\'s history without a policy to a user who may read the package\'s', function (): void {
+        $product = ProductModel::query()->create(['name' => 'Cog', 'price' => 1]);
+        app(UpdateProductAction::class)->execute($product, ['price' => 2]);
+
+        $this->actingAs(historyReader())
             ->getJson(shopHistory(['subject_type' => ProductModel::class, 'subject_id' => $product->id]))
             ->assertOk()
             ->assertJsonCount(1, 'data')
@@ -248,7 +293,7 @@ describe('authorization off (criterion 9b, D-010)', function (): void {
     });
 });
 
-describe('the switches (criterion 12)', function (): void {
+describe('the switches', function (): void {
     it('serves no history route while keen.history.enabled is off', function (mixed $off): void {
         $this->rebootWith(['keen.history.enabled' => $off]);
 
@@ -257,25 +302,17 @@ describe('the switches (criterion 12)', function (): void {
             ->and(namedRoute('keen.entries.index'))->not->toBeNull();
     })->with([false, 'false', '0']);
 
-    it('serves no history route while keen.history.routes is off', function (mixed $off): void {
-        $this->rebootWith(['keen.history.routes' => $off]);
-
-        expect(namedRoute('shop.history.index'))->toBeNull()
-            ->and(namedRoute('billing.history.index'))->toBeNull();
-    })->with([false, 'false', '0']);
-
-    it('serves no history route for a key keen.history.except lists', function (): void {
-        $this->rebootWith(['keen.history.except' => ['shop']]);
+    it('serves no history route while the package\'s flag is off or not exactly true', function (mixed $flag): void {
+        $this->rebootWith(['shop.keen.history.routes' => $flag]);
 
         expect(namedRoute('shop.history.index'))->toBeNull()
             ->and(namedRoute('billing.history.index'))->not->toBeNull();
-    });
+    })->with([false, 'true', 1, null]);
 
-    it('reads a keen.history.except that is not a list as empty', function (): void {
-        $this->rebootWith(['keen.history.except' => 'shop']);
+    it('serves the route while only the package\'s mcp flag is off', function (): void {
+        $this->rebootWith(['shop.keen.history.mcp' => false]);
 
-        expect(namedRoute('shop.history.index'))->not->toBeNull()
-            ->and(namedRoute('billing.history.index'))->not->toBeNull();
+        expect(namedRoute('shop.history.index'))->not->toBeNull();
     });
 
     it('serves no history route while the package\'s own routes are off', function (): void {
@@ -291,11 +328,5 @@ describe('the switches (criterion 12)', function (): void {
         expect(namedRoute('keen.entries.index'))->toBeNull()
             ->and(namedRoute('shop.history.index'))->not->toBeNull()
             ->and(namedRoute('billing.history.index'))->not->toBeNull();
-    });
-
-    it('serves the history routes while keen.history.mcp is off', function (): void {
-        $this->rebootWith(['keen.history.mcp' => false]);
-
-        expect(namedRoute('shop.history.index'))->not->toBeNull();
     });
 });

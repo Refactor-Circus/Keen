@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keen\Tests\Fixtures\Shop;
 
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Mcp\ShopServer;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
 /**
- * Another package of the suite, whose actions Keen records. It declares
- * nothing about its history: Keen serves its route and adds its tool to the
- * Shop's MCP servers.
+ * Another package of the suite, whose actions Keen records. It opts in to
+ * its history as a real package does: `Keen::historyRoutes()` in its route
+ * group and `Keen::historyTools()` in both of its MCP servers, behind its
+ * `shop.keen.history.{routes,mcp}` flags (on in `TestCase`).
  */
 final class ShopServiceProvider extends PackageServiceProvider
 {
@@ -23,5 +25,12 @@ final class ShopServiceProvider extends PackageServiceProvider
     public function register(): void
     {
         $this->registerPackage();
+    }
+
+    public function boot(): void
+    {
+        $this->loadApiRoutesFrom(function (): void {
+            Keen::historyRoutes('shop');
+        });
     }
 }

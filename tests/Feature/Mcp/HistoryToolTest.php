@@ -32,10 +32,11 @@ use RefactorCircus\Keystone\Testing\FakePermissions;
 use RefactorCircus\Keystone\Testing\McpTools;
 
 /*
- * Keen adds `list-{key}-history-tool` to every registered package's MCP
- * server but its own. The Shop fixture declares `ShopServer` (its tools
- * listed directly) and `SearchShopServer` (its tools behind tool search);
- * neither declares a history tool.
+ * A package offers `list-{key}-history-tool` by spreading
+ * `Keen::historyTools()` into its MCP server's tools from `boot()`, behind
+ * its `{key}.keen.history.mcp` flag. The Shop fixture does so on
+ * `ShopServer` (its tools listed directly) and `SearchShopServer` (its tools
+ * behind tool search); Billing opts in to its route only.
  */
 
 /**
@@ -56,7 +57,7 @@ function listedTools(string $server): array
 }
 
 /**
- * Keen's history tool for the package, as its hook builds it.
+ * Keen's history tool for the package, built directly.
  */
 function historyTool(string $key = 'shop'): ListHistoryTool
 {
@@ -98,7 +99,7 @@ function toolPayload(array $entries): array
     return array_map(fn (AuditEntryModel $entry): array => $entry->toAuditEntry()->toArray(), $entries);
 }
 
-describe('the listing (criterion 13)', function (): void {
+describe('the listing', function (): void {
     it('offers list-shop-history-tool on the Shop server next to its declared tools', function (): void {
         expect(listedTools(ShopServer::class))->toBe(['ping-shop-tool', 'list-shop-history-tool']);
     });
@@ -113,30 +114,32 @@ describe('the listing (criterion 13)', function (): void {
         expect(listedTools(ShopServer::class))->toContain('list-shop-history-tool');
     })->with([false, 'false', '0']);
 
-    it('omits the tool while keen.history.mcp is off, read on each createContext()', function (mixed $off): void {
-        config()->set('keen.history.mcp', $off);
+    it('omits the tool while the package\'s mcp flag is not exactly true, read on each createContext()', function (mixed $flag): void {
+        config()->set('shop.keen.history.mcp', $flag);
 
-        expect(listedTools(ShopServer::class))->toBe(['ping-shop-tool']);
+        expect(listedTools(ShopServer::class))->toBe(['ping-shop-tool'])
+            ->and(Keen::historyTools('shop'))->toBe([]);
 
-        config()->set('keen.history.mcp', true);
+        config()->set('shop.keen.history.mcp', true);
 
         expect(listedTools(ShopServer::class))->toContain('list-shop-history-tool');
-    })->with([false, 'false', '0']);
+    })->with([false, 'true', 1, null]);
 
-    it('omits the tool for a key keen.history.except lists', function (): void {
-        config()->set('keen.history.except', ['shop']);
-
-        expect(listedTools(ShopServer::class))->toBe(['ping-shop-tool']);
-
-        config()->set('keen.history.except', ['billing']);
+    it('still offers the tool while the package\'s routes flag is off', function (): void {
+        config()->set('shop.keen.history.routes', false);
 
         expect(listedTools(ShopServer::class))->toContain('list-shop-history-tool');
     });
 
-    it('still offers the tool while keen.history.routes is off', function (): void {
-        config()->set('keen.history.routes', false);
+    it('gives no tool to a package that does not opt in to it', function (): void {
+        expect(Keen::historyTools('billing'))->toBe([]);
+    });
 
-        expect(listedTools(ShopServer::class))->toContain('list-shop-history-tool');
+    it('adds no tool to the tools a package declares', function (): void {
+        $registry = app(PackageRegistry::class);
+
+        expect($registry->get('shop')->tools())->toBe([PingShopTool::class])
+            ->and($registry->get('billing')->tools())->not->toContain(ListHistoryTool::class);
     });
 
     it('appears and disappears as shop.audit.enabled flips between two calls in one process', function (): void {
@@ -166,15 +169,14 @@ describe('the listing (criterion 13)', function (): void {
             ->and(array_filter($names, fn (string $name): bool => str_contains($name, 'history')))->toBe([]);
     });
 
-    it('builds the tool for the server\'s package on every createContext(), never reusing one', function (): void {
-        $server = new ShopServer(new FakeTransporter);
+    it('builds a new tool for the package on every Keen::historyTools() call', function (): void {
+        $first = Keen::historyTools('shop');
+        $second = Keen::historyTools('shop');
 
-        $first = $server->createContext()->tools()->first(fn (Tool $tool): bool => $tool instanceof ListHistoryTool);
-        $second = $server->createContext()->tools()->first(fn (Tool $tool): bool => $tool instanceof ListHistoryTool);
-
-        expect($first)->toBeInstanceOf(ListHistoryTool::class)
-            ->and($second)->toBeInstanceOf(ListHistoryTool::class)
-            ->and($second)->not->toBe($first);
+        expect($first)->toHaveCount(1)
+            ->and($first[0])->toBeInstanceOf(ListHistoryTool::class)
+            ->and($first[0]->name())->toBe('list-shop-history-tool')
+            ->and($second[0])->not->toBe($first[0]);
     });
 
     it('finds list-shop-history-tool through tool search on a tool-search server', function (): void {
@@ -297,11 +299,14 @@ describe('the answer (criterion 14)', function (): void {
         config()->set('shop.audit.enabled', false);
         $this->actingAs(historyReader());
 
-        // Keen no longer lists it, so hand the server one built directly.
-        $tool = historyTool();
-        app(McpHooks::class)->tools(fn (Package $package): array => $package->key === 'shop' ? [$tool] : []);
+        // Not listed now, so no server reaches it: call the tool itself.
+        $response = historyTool()->handle(new ListHistoryMcpRequest([]));
 
-        McpTools::call(ShopServer::class, $tool)->assertHasErrors(['Auditing is turned off for this package.']);
+        expect($response)->toBeInstanceOf(Response::class);
+
+        /** @var Response $response */
+        expect($response->isError())->toBeTrue()
+            ->and((string) $response->content())->toBe('Auditing is turned off for this package.');
     });
 });
 
@@ -317,11 +322,27 @@ describe('authorization off (criterion 9b, D-010)', function (): void {
         callShopHistory()->assertHasErrors(['Unauthorized.']);
     });
 
-    it('still serves one record\'s history while the package\'s authorization is off', function (): void {
+    it('answers Unauthorized. to a guest, with or without a subject', function (): void {
+        $product = ProductModel::query()->create(['name' => 'Cog', 'price' => 1]);
+        app(UpdateProductAction::class)->execute($product, ['price' => 2]);
+
+        callShopHistory()->assertHasErrors(['Unauthorized.']);
+        callShopHistory(['subject_type' => ProductModel::class, 'subject_id' => (string) $product->id])->assertHasErrors(['Unauthorized.']);
+    });
+
+    it('refuses one record\'s history without a policy to a user who may not read the package\'s', function (): void {
         FakePermissions::install();
         $product = ProductModel::query()->create(['name' => 'Cog', 'price' => 1]);
         app(UpdateProductAction::class)->execute($product, ['price' => 2]);
         $this->actingAs(user());
+
+        callShopHistory(['subject_type' => ProductModel::class, 'subject_id' => (string) $product->id])->assertHasErrors(['Unauthorized.']);
+    });
+
+    it('serves one record\'s history without a policy to a user who may read the package\'s', function (): void {
+        $product = ProductModel::query()->create(['name' => 'Cog', 'price' => 1]);
+        app(UpdateProductAction::class)->execute($product, ['price' => 2]);
+        $this->actingAs(historyReader());
 
         $response = callShopHistory(['subject_type' => ProductModel::class, 'subject_id' => (string) $product->id])->assertOk();
 

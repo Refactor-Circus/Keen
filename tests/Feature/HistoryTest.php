@@ -197,6 +197,49 @@ describe('history rules', function (): void {
     })->with([1, 'yes', null, 'true']);
 });
 
+describe('Keen::servesHistory()', function (): void {
+    it('serves a surface only while the package\'s flag is exactly true', function (mixed $flag, bool $served): void {
+        config()->set('ledger.keen.history', ['routes' => $flag, 'mcp' => $flag]);
+
+        expect(Keen::servesHistory(ledger(), 'routes'))->toBe($served)
+            ->and(Keen::servesHistory('ledger', 'mcp'))->toBe($served);
+    })->with([
+        'true' => [true, true],
+        'false' => [false, false],
+        'the string true' => ['true', false],
+        'one' => [1, false],
+        'null' => [null, false],
+    ]);
+
+    it('serves nothing while the package sets no flag', function (): void {
+        ledger();
+
+        expect(Keen::servesHistory('ledger', 'routes'))->toBeFalse()
+            ->and(Keen::servesHistory('ledger', 'mcp'))->toBeFalse();
+    });
+
+    it('reads each surface\'s flag apart', function (): void {
+        expect(Keen::servesHistory('billing', 'routes'))->toBeTrue()
+            ->and(Keen::servesHistory('billing', 'mcp'))->toBeFalse()
+            ->and(Keen::servesHistory('shop', 'mcp'))->toBeTrue();
+    });
+
+    it('serves nothing while keen.history.enabled is off, whatever the flags', function (mixed $off): void {
+        config()->set('keen.history.enabled', $off);
+
+        expect(Keen::servesHistory('shop', 'routes'))->toBeFalse()
+            ->and(Keen::servesHistory('shop', 'mcp'))->toBeFalse();
+    })->with([false, 'false', '0']);
+
+    it('throws for a surface other than routes or mcp', function (): void {
+        Keen::servesHistory('shop', 'ui');
+    })->throws(InvalidArgumentException::class, 'History is served on the routes or mcp surface, not [ui].');
+
+    it('throws for a key no package registered', function (): void {
+        Keen::servesHistory('ghost', 'routes');
+    })->throws(UnknownPackageException::class);
+});
+
 describe('History::allows()', function (): void {
     it('step 1: refuses a guest while the package authorizes, whatever a rule or ability says', function (): void {
         Keen::authorizeHistory('ledger', fn (): bool => true);
@@ -205,10 +248,21 @@ describe('History::allows()', function (): void {
         expect(historyAllows(ledger(), null))->toBeFalse();
     });
 
-    it('step 1: treats a guest as signed in while the package\'s authorization is off', function (): void {
+    it('step 1: refuses a guest while the package\'s authorization is off, with or without a subject, whatever allows', function (): void {
         Keen::authorizeHistory('ledger', fn (): bool => true);
+        historyAbility(true);
+        productPolicy(view: true, viewAny: true);
+        $product = ProductModel::query()->create(['name' => 'Cog']);
 
-        expect(historyAllows(ledger(authorizes: false), null))->toBeTrue();
+        expect(historyAllows(ledger(authorizes: false), null))->toBeFalse()
+            ->and(historyAllows(ledger(authorizes: false), null, productHistory($product)))->toBeFalse()
+            ->and(historyAllows(ledger(authorizes: false), null, productHistory(999)))->toBeFalse();
+    });
+
+    it('step 1: refuses a guest a subject without a policy on a package whose authorization is off', function (): void {
+        $product = ProductModel::query()->create(['name' => 'Cog']);
+
+        expect(historyAllows(ledger(authorizes: false), null, productHistory($product)))->toBeFalse();
     });
 
     it('step 2: lets the package\'s rule decide, over the gate ability', function (): void {
@@ -278,29 +332,32 @@ describe('History::allows()', function (): void {
             ->and(historyAllows(ledger(), $ada, productHistory(999)))->toBeTrue();
     });
 
-    it('step 3: falls through for a subject whose model has no policy', function (bool $answer): void {
+    it('step 3: decides a subject whose model has no policy by the gate\'s history ability', function (bool $answer): void {
         historyAbility($answer);
         $product = ProductModel::query()->create(['name' => 'Cog']);
 
-        expect(historyAllows(ledger(), user(), productHistory($product)))->toBe($answer);
+        expect(historyAllows(ledger(), user(), productHistory($product)))->toBe($answer)
+            ->and(historyAllows(ledger(authorizes: false), user('Grace Hopper'), productHistory($product)))->toBe($answer);
     })->with([true, false]);
 
-    it('step 4: allows a subject\'s history while the package\'s authorization is off', function (): void {
-        historyAbility(false);
+    it('step 3: refuses a subject without a policy while the package\'s authorization is off, unless Keen\'s view ability allows', function (): void {
+        $grace = user('Grace Hopper');
+        FakePermissions::install()->grant($grace, 'keen.entries.view');
         $product = ProductModel::query()->create(['name' => 'Cog']);
 
-        expect(historyAllows(ledger(authorizes: false), user(), productHistory($product)))->toBeTrue()
-            ->and(historyAllows(ledger(authorizes: false), user('Grace Hopper'), productHistory(999)))->toBeTrue();
+        expect(historyAllows(ledger(authorizes: false), user(), productHistory($product)))->toBeFalse()
+            ->and(historyAllows(ledger(authorizes: false), user('Alan Turing'), productHistory(999)))->toBeFalse()
+            ->and(historyAllows(ledger(authorizes: false), $grace, productHistory($product)))->toBeTrue();
     });
 
-    it('step 4: still refuses the whole history to a user without Keen\'s view ability while authorization is off (D-010)', function (): void {
+    it('step 5: still refuses the whole history to a user without Keen\'s view ability while authorization is off (D-010)', function (): void {
         FakePermissions::install();
 
         expect(historyAllows(ledger(authorizes: false), user()))->toBeFalse()
             ->and(historyAllows(ledger(authorizes: false), null))->toBeFalse();
     });
 
-    it('step 5: lets the gate\'s history ability decide, asked with the package key', function (bool $answer): void {
+    it('step 4: lets the gate\'s history ability decide, asked with the package key', function (bool $answer): void {
         $asked = [];
         historyAbility($answer, $asked);
 
@@ -308,7 +365,7 @@ describe('History::allows()', function (): void {
             ->and($asked)->toBe([['ledger']]);
     })->with([true, false]);
 
-    it('step 5: asks the ability keen.abilities.history names', function (): void {
+    it('step 4: asks the ability keen.abilities.history names', function (): void {
         config()->set('keen.abilities.history', 'readLedger');
         historyAbility(false);
         historyAbility(true, name: 'readLedger');
@@ -316,13 +373,13 @@ describe('History::allows()', function (): void {
         expect(historyAllows(ledger(), user()))->toBeTrue();
     });
 
-    it('step 5: decides the whole history while the package\'s authorization is off (D-010)', function (): void {
+    it('step 4: decides the whole history while the package\'s authorization is off (D-010)', function (): void {
         historyAbility(true);
 
         expect(historyAllows(ledger(authorizes: false), user()))->toBeTrue();
     });
 
-    it('step 6: falls back to Keen\'s view ability through Permissions', function (): void {
+    it('step 5: falls back to Keen\'s view ability through Permissions', function (): void {
         $ada = user();
         FakePermissions::install()->grant($ada, 'keen.entries.view');
 
@@ -330,7 +387,7 @@ describe('History::allows()', function (): void {
             ->and(historyAllows(ledger(), user('Grace Hopper')))->toBeFalse();
     });
 
-    it('step 6: asks the view ability keen.abilities.view names', function (): void {
+    it('step 5: asks the view ability keen.abilities.view names', function (): void {
         $ada = user();
         config()->set('keen.abilities.view', 'audit.read');
         FakePermissions::install()->grant($ada, 'audit.read');

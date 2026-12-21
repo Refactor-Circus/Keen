@@ -6,6 +6,7 @@ namespace RefactorCircus\Keen\Tests;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
+use Illuminate\Support\Facades\Http;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -44,6 +45,13 @@ abstract class TestCase extends Orchestra
         ];
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Http::preventStrayRequests();
+    }
+
     /**
      * Sign the user in as a host's browser is: to the session and, through
      * the Passport cookie Atrium's page sets, to the API's `api` guard
@@ -64,14 +72,29 @@ abstract class TestCase extends Orchestra
 
     protected function defineEnvironment($app): void
     {
+        if (method_exists($this, 'usePublishScratchPaths')) {
+            $this->usePublishScratchPaths($app);
+        }
+
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('database.default', 'testing');
-        // The Shop fixture stands for a host package that leaves authorization
-        // off, so its history answers whoever reaches its routes.
-        $app['config']->set('shop', ['routes' => ['enabled' => true, 'prefix' => 'shop', 'middleware' => ['api']], 'authorization' => ['enabled' => false]]);
+        // The Shop fixture stands for a public package: its authorization is
+        // off and its routes have no authentication middleware, so only
+        // History itself keeps guests out. It serves its history route and
+        // tool.
+        $app['config']->set('shop', [
+            'routes' => ['enabled' => true, 'prefix' => 'shop', 'middleware' => ['api']],
+            'authorization' => ['enabled' => false],
+            'keen' => ['history' => ['routes' => true, 'mcp' => true]],
+        ]);
         // The Billing fixture runs its routes behind other middleware than
-        // the Shop's, and keeps its auditing off, so no listing names it.
-        $app['config']->set('billing', ['routes' => ['enabled' => true, 'prefix' => 'billing', 'middleware' => ['api', 'auth:api']], 'audit' => ['enabled' => false]]);
+        // the Shop's, serves its history route only, and keeps its auditing
+        // off, so no listing names it.
+        $app['config']->set('billing', [
+            'routes' => ['enabled' => true, 'prefix' => 'billing', 'middleware' => ['api', 'auth:api']],
+            'audit' => ['enabled' => false],
+            'keen' => ['history' => ['routes' => true]],
+        ]);
 
         // Passport's install: the API's `auth:api` guard on the `passport`
         // driver, and the keys `passport:keys` would write.

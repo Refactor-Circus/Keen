@@ -13,14 +13,13 @@ use RefactorCircus\Keen\Audit\Contracts\AuditTrail;
 use RefactorCircus\Keen\Audit\Data\AuditFilter;
 use RefactorCircus\Keen\Audit\Data\AuditPage;
 use RefactorCircus\Keen\Support\Authorization\KeenAbilities;
-use RefactorCircus\Keystone\Auth\Authorizer;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Pagination\Pagination;
 
 /**
- * A package's own audit history, as Keen serves it on the package's JSON API
- * and MCP server.
+ * A package's own audit history, as the package serves it on its JSON API
+ * and MCP server through `Keen::historyRoutes()` and `Keen::historyTools()`.
  *
  * Both surfaces validate with `rules()`, authorize with `allows()` and read
  * with `page()`, so every package's history endpoint and tool agree.
@@ -69,26 +68,27 @@ final readonly class History
      * Whether the user may read this history, decided by the first of these
      * that applies:
      *
-     * 1. no, while the package authorizes and the user is a guest;
+     * 1. no for a guest, always: whatever the package's authorization mode,
+     *    rule or abilities, audit history needs a signed-in user;
      * 2. the package's own rule (`Keen::authorizeHistory()`), handed the
      *    subject the input names: its model, its class once the model is
      *    gone, or null;
      * 3. for a subject whose model has a policy, `view` on the model or
      *    `viewAny` on its class;
-     * 4. for a subject, yes while the package's authorization is off - its
-     *    whole history is never read this way;
-     * 5. the Gate ability `keen.abilities.history` names (`viewAuditLog` by
+     * 4. the Gate ability `keen.abilities.history` names (`viewAuditLog` by
      *    default), when the Gate defines it, asked with the package key;
-     * 6. Keen's own `view` ability (`keen.abilities.view`), through the bound
+     * 5. Keen's own `view` ability (`keen.abilities.view`), through the bound
      *    `Permissions`.
+     *
+     * A subject whose model has no policy is decided as the whole history
+     * is, by steps 4 and 5: only who may read the package's history may read
+     * that subject's.
      *
      * @param  array<string, mixed>  $input
      */
     public function allows(Package $package, ?Authenticatable $user, array $input): bool
     {
-        $authorizer = Authorizer::for($package);
-
-        if (! $authorizer->authenticated($user)) {
+        if ($user === null) {
             return false;
         }
 
@@ -99,14 +99,8 @@ final readonly class History
             return $rules->allows($package->key, $user, $subject);
         }
 
-        if ($subject !== null) {
-            if ($this->gate->getPolicyFor($subject) !== null) {
-                return $this->gate->forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', [$subject]);
-            }
-
-            if (! $authorizer->enabled()) {
-                return true;
-            }
+        if ($subject !== null && $this->gate->getPolicyFor($subject) !== null) {
+            return $this->gate->forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', [$subject]);
         }
 
         $config = app(Repository::class);

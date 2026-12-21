@@ -17,6 +17,9 @@ use RefactorCircus\Keystone\Packages\Package;
  * @method static \RefactorCircus\Keen\Keen authorizeHistory(Package|string $package, Closure $rule)
  * @method static bool decidesHistory(Package|string $package)
  * @method static bool allowsHistory(Package|string $package, ?Authenticatable $user, Model|string|null $subject = null)
+ * @method static bool servesHistory(Package|string $package, string $surface)
+ * @method static void historyRoutes(Package|string $package)
+ * @method static list<\RefactorCircus\Keystone\Mcp\Tool> historyTools(Package|string $package)
  *
  * @see \RefactorCircus\Keen\Keen
  */

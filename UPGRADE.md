@@ -1,5 +1,76 @@
 # Upgrade guide
 
+## Upgrading to 4.0 from 3.x
+
+Keen 4 stops injecting history into other packages, requires a signed-in user for every history read, and removes the global `AuditHooks::redact()`. Nothing is deprecated first: each change below is a removal.
+
+Keen 4.0 needs `refactor-circus/keystone` `^4.0`: require both together, `composer require refactor-circus/keen:^4.0 refactor-circus/keystone:^4.0`.
+
+| Keen 3.x | Keen 4.0 |
+| --- | --- |
+| Keen added `GET {prefix}/history` (`{key}.history.index`) to every package's route group | The package calls `Keen::historyRoutes('{key}')` inside its own route group and sets `{key}.keen.history.routes` to `true` |
+| Keen added `list-{key}-history-tool` to every package's MCP server (through Keystone's `McpHooks`) | The package spreads `Keen::historyTools('{key}')` into its server's tools in `createContext()` and sets `{key}.keen.history.mcp` to `true` |
+| `keen.history.routes`, `keen.history.mcp`, `keen.history.except` | Removed. Each package's `{key}.keen.history.*` flags decide; `keen.history.enabled` stays as the host's kill switch |
+| A guest could read a record's history on a package whose authorization was off | Refused (401, or `Unauthorized.` from the tool), whatever the package's authorization mode |
+| A signed-in user could read any record without a policy while the package's authorization was off | Needs the package's rule, the `viewAuditLog` Gate ability or `keen.entries.view`, like the whole history |
+| `$hooks->redact('email', 'phone')` for your own models' fields | `$hooks->redactFor(ContactModel::class, 'email', 'phone')`, once per model whose fields they are |
+| `$hooks->redact('signing_key')` for a name that is secret wherever it appears | `$hooks->redactEverywhere('signing_key')` |
+| `'redact' => ['diagnosis']` in `config/keen.php`, meant for one model | `'redact' => [Patient::class => ['diagnosis']]` (list entries stay global) |
+
+### Steps for packages
+
+A package that served history through Keen 3 and should keep serving it (a signed-in or staff API; leave a public, unauthenticated surface without it):
+
+1. Add the flags to the package's config, on by default only for signed-in or staff surfaces. They are read strictly: only the boolean `true` serves, so coerce env values.
+
+   ```php
+   // config/billing.php
+   'keen' => [
+       'history' => [
+           'routes' => filter_var(env('BILLING_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+           'mcp' => filter_var(env('BILLING_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+       ],
+   ],
+   ```
+
+2. Register the route inside the package's own API group, so its prefix, middleware and `{key}.` name prefix apply. In the routes file the provider loads with `$this->loadApiRoutesFrom(...)`:
+
+   ```php
+   use RefactorCircus\Keen\Facades\Keen;
+
+   Keen::historyRoutes('billing');
+   ```
+
+   Keep an authentication middleware such as `auth:api` in the package's `routes.middleware`.
+
+3. Offer the tool on the package's MCP server. Assign from the `TOOLS` constant so building the context twice adds it once:
+
+   ```php
+   use Laravel\Mcp\Server\ServerContext;
+   use RefactorCircus\Keen\Facades\Keen;
+
+   public function createContext(): ServerContext
+   {
+       $this->tools = [...self::TOOLS, ...Keen::historyTools('billing')];
+       // Behind tool search:
+       // $this->tools = [ToolSearch::class => [...self::TOOLS, ...Keen::historyTools('billing')]];
+
+       return parent::createContext();
+   }
+   ```
+
+4. Replace every `$hooks->redact(...)` with `redactFor()` or `redactEverywhere()` (see the table).
+5. Tests that read a record's history as a plain signed-in user while the package's authorization is off now need a policy on the model, a history rule (`Keen::authorizeHistory()`), `viewAuditLog` or `keen.entries.view`. Tests that list the server's tools see `list-{key}-history-tool` only while the flag is on.
+
+`redactFor()` covers the model's snapshots and the `changes` and `context` of every entry whose subject is that model or a subclass. Context a package adds to entries about other subjects is not covered by it; to hide such a value, redact its exact path with `redactEverywhere('contact.phone')`, since a dotted name matches only that path from the root. Entries already in the log are not changed.
+
+### Steps for applications
+
+1. Remove `routes`, `mcp` and `except` from the `history` section of a published `config/keen.php`. To keep a package from serving its history, set its `{key}.keen.history.routes` / `{key}.keen.history.mcp` to `false`; to switch all of them off, set `KEEN_HISTORY_ENABLED=false`.
+2. Re-run `php artisan route:cache` after upgrading, and after changing a package's flags.
+3. Packages serve history again only once their release adopts the steps above; until then their history route and tool are gone. Keen's own `GET {prefix}/entries?source={key}` and the Atrium History pages keep working.
+4. Grant `keen.entries.view` (or define `viewAuditLog`, or let the package set a rule) to anyone who read records' history on a package whose authorization is off.
+
 ## Upgrading to 3.0 from 2.x
 
 Keen 3.0 is built on Keystone 3.0, which keeps only generic helpers. The audit seams Keystone 2.x held (audit hooks, the `Auditable` and `UnauditedActionEvent` contracts, the audit trail and its data, the history authorization) now live in Keen. Keen also serves every package's history route and MCP tool itself, so packages no longer declare them.

@@ -46,8 +46,8 @@ it('merges context and redacted fields', function (): void {
     $hooks = (new AuditHooks)
         ->context(fn (): array => ['impersonator' => 'ada'])
         ->context(fn (): array => ['transfer' => 7])
-        ->redact('secret', 'token')
-        ->redact('token');
+        ->redactEverywhere('secret', 'token')
+        ->redactEverywhere('token');
 
     expect($hooks->contextFor(new stdClass, null))->toBe(['impersonator' => 'ada', 'transfer' => 7])
         ->and($hooks->redacted())->toBe(['secret', 'token']);
@@ -81,4 +81,22 @@ it('filters by scope', function (): void {
 
     expect($filter->scopeType)->toBe(ProductModel::class)
         ->and($filter->scopeId)->toBe('3');
+});
+
+it('keeps class-scoped redaction apart from the global list', function (): void {
+    $hooks = (new AuditHooks)
+        ->redactFor(ProductModel::class, 'name', 'email')
+        ->redactFor(ProductModel::class, 'email')
+        ->redactFor(User::class, 'nickname')
+        ->redactEverywhere('pin');
+
+    expect($hooks->redacted())->toBe(['pin'])
+        ->and($hooks->redactedFor(ProductModel::class))->toBe(['pin', 'name', 'email'])
+        ->and($hooks->redactedFor(new ProductModel))->toBe(['pin', 'name', 'email'])
+        ->and($hooks->redactedFor(new class extends User {}))->toBe(['pin', 'nickname'])
+        ->and($hooks->redactedFor('unknown'))->toBe(['pin']);
+});
+
+it('has no redact() of its own: redaction is scoped or explicitly global', function (): void {
+    expect(method_exists(AuditHooks::class, 'redact'))->toBeFalse();
 });

@@ -18,7 +18,14 @@ use Illuminate\Database\Eloquent\Model;
  *     $hooks->snapshot(RoleModel::class, fn (RoleModel $role) => ['permissions' => ...]);
  *     $hooks->context(fn (object $event, ?Model $subject) => ['impersonator' => ...]);
  *     $hooks->scope(fn (object $event, array $models, ?Model $subject) => $organization);
- *     $hooks->redact('client_secret');
+ *     $hooks->redactFor(RoleModel::class, 'invite_email');
+ *     $hooks->redactEverywhere('client_secret');
+ *
+ * Redaction is scoped: `redactFor()` hides fields only in entries about its
+ * own models, so a package never hides another package's field of the same
+ * name. `redactEverywhere()` is the explicit global rule, for names that are
+ * secret wherever they appear. A plain name matches that key at any depth; a
+ * dotted name (`address.line1`) matches only that path from the root.
  */
 final class AuditHooks
 {
@@ -51,6 +58,11 @@ final class AuditHooks
      * @var list<string>
      */
     private array $redacted = [];
+
+    /**
+     * @var array<class-string<Model>, list<string>>
+     */
+    private array $redactedFor = [];
 
     /**
      * How to name a model of this class, or a subclass, in an entry.
@@ -124,9 +136,26 @@ final class AuditHooks
     }
 
     /**
-     * Field names whose values never reach the log.
+     * Fields whose values never reach the log in entries about a model of
+     * this class or a subclass: its snapshots (so its diffs) and the changes
+     * and context of entries whose subject it is. A redacted field still
+     * shows that it changed.
+     *
+     * @param  class-string<Model>  $class
      */
-    public function redact(string ...$fields): self
+    public function redactFor(string $class, string ...$fields): self
+    {
+        $this->redactedFor[$class] = array_values(array_unique([...$this->redactedFor[$class] ?? [], ...$fields]));
+
+        return $this;
+    }
+
+    /**
+     * Fields whose values never reach the log in any entry, whatever its
+     * subject. Use it only for names that are secret wherever they appear,
+     * such as credentials; anything else belongs in `redactFor()`.
+     */
+    public function redactEverywhere(string ...$fields): self
     {
         $this->redacted = array_values(array_unique([...$this->redacted, ...$fields]));
 
@@ -209,10 +238,32 @@ final class AuditHooks
     }
 
     /**
+     * The fields redacted in every entry.
+     *
      * @return list<string>
      */
     public function redacted(): array
     {
         return $this->redacted;
+    }
+
+    /**
+     * The fields redacted in entries about this model or class: the global
+     * ones plus those registered for its class or a parent class.
+     *
+     * @param  Model|class-string  $subject
+     * @return list<string>
+     */
+    public function redactedFor(Model|string $subject): array
+    {
+        $fields = $this->redacted;
+
+        foreach ($this->redactedFor as $class => $scoped) {
+            if (is_a($subject, $class, true)) {
+                $fields = [...$fields, ...$scoped];
+            }
+        }
+
+        return array_values(array_unique($fields));
     }
 }

@@ -8,11 +8,12 @@ use RefactorCircus\Keen\Keen;
 /**
  * A type as a docblock writes it: class names without their namespace,
  * `self` and `static` as the class that declares them, `?T` as `T|null`,
- * union members sorted.
+ * `list<T>` as `array`, union members sorted.
  */
 function docblockType(string $type, string $self): string
 {
     $type = str_starts_with($type, '?') ? substr($type, 1).'|null' : $type;
+    $type = (string) preg_replace('/^list<[^<>]+>$/', 'array', $type);
 
     $members = array_map(function (string $member) use ($self): string {
         $member = in_array($member, ['self', 'static'], true) ? $self : $member;
@@ -86,7 +87,7 @@ it('documents every public Keen method on the facade, with its signature', funct
 });
 
 it('documents the history and auditing methods', function (): void {
-    expect(array_keys(facadeMethods()))->toContain('record', 'audits', 'authorizeHistory', 'decidesHistory', 'allowsHistory');
+    expect(array_keys(facadeMethods()))->toContain('record', 'audits', 'authorizeHistory', 'decidesHistory', 'allowsHistory', 'servesHistory', 'historyRoutes', 'historyTools');
 });
 
 it('points the facade at Keen', function (): void {

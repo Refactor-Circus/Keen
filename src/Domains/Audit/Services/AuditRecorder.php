@@ -6,6 +6,7 @@ namespace RefactorCircus\Keen\Domains\Audit\Services;
 
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Str;
 use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keen\Audit\Contracts\Auditable;
@@ -132,6 +133,7 @@ final class AuditRecorder
         $request = in_array($surface, ['cli', 'code', 'cortex'], true) ? null : $this->surface->request();
         $actor ??= $this->surface->actor();
         $context = [...$context, ...$this->hooks->contextFor($event ?? new stdClass, $subject)];
+        $subjectClass = $this->subjectClass($subject, $subjectType);
 
         return $this->log->append([
             'source' => $source,
@@ -147,9 +149,31 @@ final class AuditRecorder
             'surface' => $surface,
             'ip' => $request?->ip(),
             'user_agent' => $request === null ? null : Str::limit((string) $request->userAgent(), 500, ''),
-            'changes' => $this->snapshotter->redact($changes),
-            'context' => $this->snapshotter->redact($context),
+            'changes' => $this->snapshotter->redactChanges($changes, $subjectClass),
+            'context' => $this->snapshotter->redact($context, $subjectClass),
         ]);
+    }
+
+    /**
+     * The class whose scoped redaction rules apply to an entry: its subject
+     * model's, else the class its subject type names (directly or through
+     * the morph map). Null leaves only the global rules.
+     *
+     * @return class-string|null
+     */
+    private function subjectClass(?Model $subject, ?string $subjectType): ?string
+    {
+        if ($subject !== null) {
+            return $subject::class;
+        }
+
+        if ($subjectType === null) {
+            return null;
+        }
+
+        $class = Relation::getMorphedModel($subjectType) ?? $subjectType;
+
+        return class_exists($class) ? $class : null;
     }
 
     /**
