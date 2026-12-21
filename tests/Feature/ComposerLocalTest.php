@@ -81,13 +81,12 @@ it('links each sibling checkout as a local git repository at its branch', functi
     siblingCheckout($this->workspace.'/Tooling', 'main', ['name' => 'refactor-circus/tooling']);
 
     $manifest = generateLocalManifest($this->package);
-    $workspace = (string) realpath($this->workspace);
 
     expect(array_slice($manifest['repositories'], 0, 4))->toBe([
-        ['type' => 'vcs', 'url' => $workspace.'/Alpha'],
-        ['type' => 'vcs', 'url' => $workspace.'/Beta'],
-        ['type' => 'vcs', 'url' => $workspace.'/Gamma'],
-        ['type' => 'vcs', 'url' => $workspace.'/Tooling'],
+        ['type' => 'vcs', 'url' => realpath($this->workspace.'/Alpha')],
+        ['type' => 'vcs', 'url' => realpath($this->workspace.'/Beta')],
+        ['type' => 'vcs', 'url' => realpath($this->workspace.'/Gamma')],
+        ['type' => 'vcs', 'url' => realpath($this->workspace.'/Tooling')],
     ])
         ->and(array_column(array_slice($manifest['repositories'], 4), 'url'))->toContain('https://github.com/Refactor-Circus/Absent.git')
         ->and($manifest['require'])->toBe(['refactor-circus/alpha' => 'dev-main as 4.0.x-dev'])
@@ -111,7 +110,7 @@ it('links the checkout an override names, at its job branch', function (): void 
 
     $manifest = generateLocalManifest($this->package);
 
-    expect($manifest['repositories'][0])->toBe(['type' => 'vcs', 'url' => realpath($this->workspace).'/Alpha--job'])
+    expect($manifest['repositories'][0])->toBe(['type' => 'vcs', 'url' => realpath($this->workspace.'/Alpha--job')])
         ->and($manifest['require']['refactor-circus/alpha'])->toBe('dev-ring-master/job as 4.0.x-dev');
 });
 
