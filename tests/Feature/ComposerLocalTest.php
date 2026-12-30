@@ -102,7 +102,7 @@ it('links the checkout an override names, at its job branch', function (): void 
         'name' => 'refactor-circus/alpha',
         'extra' => ['branch-alias' => ['dev-main' => '3.0.x-dev']],
     ]);
-    siblingCheckout($this->workspace.'/Alpha--job', 'ring-master/job', [
+    siblingCheckout($this->workspace.'/Alpha--job', 'feature/job', [
         'name' => 'refactor-circus/alpha',
         'extra' => ['branch-alias' => ['dev-main' => '4.0.x-dev']],
     ]);
@@ -111,7 +111,7 @@ it('links the checkout an override names, at its job branch', function (): void 
     $manifest = generateLocalManifest($this->package);
 
     expect($manifest['repositories'][0])->toBe(['type' => 'vcs', 'url' => realpath($this->workspace.'/Alpha--job')])
-        ->and($manifest['require']['refactor-circus/alpha'])->toBe('dev-ring-master/job as 4.0.x-dev');
+        ->and($manifest['require']['refactor-circus/alpha'])->toBe('dev-feature/job as 4.0.x-dev');
 });
 
 it('refuses an override for a repository the package does not list', function (): void {
