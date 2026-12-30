@@ -385,8 +385,8 @@ it('maps the 4.0 removals with package adoption steps in the upgrade guide', fun
         ->toContain('php artisan route:cache');
 });
 
-it('notes the 4.0 breaking changes under Unreleased in the changelog', function (): void {
-    expect(keenDocsReleaseSubsection('Unreleased', 'Breaking'))
+it('notes the 4.0 breaking changes in the v4.0.0 release notes', function (): void {
+    expect(keenDocsReleaseSubsection('v4.0.0', 'Breaking'))
         ->toContain('McpHooks')
         ->toContain('Keen::historyRoutes()')
         ->toContain('Keen::historyTools()')
@@ -394,7 +394,7 @@ it('notes the 4.0 breaking changes under Unreleased in the changelog', function 
         ->toContain('guest')
         ->toContain('AuditHooks::redact()');
 
-    expect(keenDocsRelease('Unreleased'))->toContain('4.0.0')->toContain('UPGRADE.md');
+    expect(keenDocsRelease('v4.0.0'))->toContain('4.0.0')->toContain('UPGRADE.md');
 });
 
 it('documents keen::authorizeHistory() with an example and keen::audits() in the readme', function (): void {
@@ -425,10 +425,11 @@ it('describes the packages endpoint, the client workflow and the staleness test 
         ->toContain('openapi.sha256');
 })->with('agent documents');
 
-it('keeps the ring master block in the agent instructions', function (string $path): void {
+it('keeps the workflow rules in the agent instructions', function (string $path): void {
     expect(keenDocsFile($path))
-        ->toContain('<!-- ring-master:start -->')
-        ->toContain('<!-- ring-master:end -->');
+        ->toContain('## Workflow')
+        ->toContain('Done means `composer test` passes.')
+        ->not->toContain('ring-master');
 })->with(['CLAUDE.md', 'AGENTS.md']);
 
 it('describes keen as the owner of the audit seams and every package\'s history to agents', function (string $path): void {
