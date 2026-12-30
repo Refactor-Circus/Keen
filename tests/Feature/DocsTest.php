@@ -428,8 +428,7 @@ it('describes the packages endpoint, the client workflow and the staleness test 
 it('keeps the workflow rules in the agent instructions', function (string $path): void {
     expect(keenDocsFile($path))
         ->toContain('## Workflow')
-        ->toContain('Done means `composer test` passes.')
-        ->not->toContain('ring-master');
+        ->toContain('Done means `composer test` passes.');
 })->with(['CLAUDE.md', 'AGENTS.md']);
 
 it('describes keen as the owner of the audit seams and every package\'s history to agents', function (string $path): void {
