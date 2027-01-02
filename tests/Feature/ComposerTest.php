@@ -21,11 +21,11 @@ it('requires no suite package but keystone', function (): void {
 });
 
 it('builds on keystone 4', function (): void {
-    expect((array) composerManifest()['require'])->toHaveKey('refactor-circus/keystone', '^4.0');
+    expect((array) composerManifest()['require'])->toHaveKey('refactor-circus/keystone', '^4.1');
 });
 
-it('is the 4.0 line', function (): void {
-    expect((array) ((array) composerManifest()['extra'])['branch-alias'])->toBe(['dev-main' => '4.0.x-dev']);
+it('is the 4.1 line', function (): void {
+    expect((array) ((array) composerManifest()['extra'])['branch-alias'])->toBe(['dev-main' => '4.1.x-dev']);
 });
 
 it('names cortex in no require, require-dev, suggest or conflict', function (string $section): void {

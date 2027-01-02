@@ -16,6 +16,7 @@ use RefactorCircus\Keen\Audit\HistoryRules;
 use RefactorCircus\Keen\Domains\Audit\Data\PendingAuditEntry;
 use RefactorCircus\Keen\Domains\Audit\Http\Controllers\HistoryController;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Mcp\Tool;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
@@ -100,9 +101,12 @@ class Keen
 
     /**
      * Whether the package serves its history on the surface, `routes` or
-     * `mcp`: only while the host's `keen.history.enabled` is on and the
-     * package's own `{key}.keen.history.{surface}` config key is exactly
-     * `true`. An absent flag, or any value but the boolean `true`, is off.
+     * `mcp`, to the signed-in user: only while the host's
+     * `keen.history.enabled` is on and so is the package's `history.api` or
+     * `history.mcp` feature, which the package declares itself. Its Pennant
+     * flag decides; without Pennant, or for a package that declares no such
+     * feature, its `{key}.keen.history.{surface}` config key does, which must
+     * be exactly `true`: absent, or any other value, is off.
      * `historyRoutes()` and `historyTools()` ask it; packages rarely need to.
      * Any surface but `routes` or `mcp` throws.
      */
@@ -114,8 +118,10 @@ class Keen
 
         $package = $this->package($package);
 
-        return $this->packages->get('keen')->flag('history.enabled', true)
-            && $this->container->make(Repository::class)->get($package->configKey('keen.history.'.$surface)) === true;
+        $feature = $surface === 'routes' ? 'history.api' : 'history.mcp';
+
+        return $this->historyAllowed()
+            && ($package->declares($feature) ? $package->active($feature) : $this->historyConfigured($package, $surface));
     }
 
     /**
@@ -123,8 +129,10 @@ class Keen
      * `history.index`, in the route group it is called from: call it inside
      * the package's own API group (its routes file, loaded with
      * `loadApiRoutesFrom()`), so the route is `{key}.history.index` under the
-     * package's prefix and behind its middleware. Registers nothing unless
-     * `servesHistory($package, 'routes')`; read when the routes load, so
+     * package's prefix and behind its middleware. With Pennant, and a
+     * package that declares `history.api`, the route answers 404 while that
+     * flag is off; otherwise nothing is registered unless
+     * `servesHistory($package, 'routes')`, read when the routes load, so
      * `route:cache` freezes it.
      *
      *     Keen::historyRoutes('billing');
@@ -133,13 +141,18 @@ class Keen
     {
         $package = $this->package($package);
 
-        if (! $this->servesHistory($package, 'routes')) {
+        $features = $this->container->make(Features::class);
+        $names = $package->declares('history.api') ? [$package->key.'.history.api'] : [];
+        $registers = $names === [] ? $this->historyConfigured($package, 'routes') : $features->registers($names[0]);
+
+        if (! $this->historyAllowed() || ! $registers) {
             return;
         }
 
         $this->container->make(Router::class)
             ->get('history', HistoryController::class)
             ->name('history.index')
+            ->middleware($features->guard([], $names))
             ->defaults('package', $package->key);
     }
 
@@ -163,6 +176,22 @@ class Keen
         $package = $this->package($package);
 
         return $this->servesHistory($package, 'mcp') && $this->audits($package) ? [new ListHistoryTool($package)] : [];
+    }
+
+    /**
+     * The host's kill switch, a config switch whatever the flags say.
+     */
+    private function historyAllowed(): bool
+    {
+        return $this->packages->get('keen')->flag('history.enabled', true);
+    }
+
+    /**
+     * The switch of a package that declares no history feature.
+     */
+    private function historyConfigured(Package $package, string $surface): bool
+    {
+        return $this->container->make(Repository::class)->get($package->configKey('keen.history.'.$surface)) === true;
     }
 
     private function package(Package|string $package): Package

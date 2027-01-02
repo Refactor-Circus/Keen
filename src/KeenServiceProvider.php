@@ -15,7 +15,12 @@ class KeenServiceProvider extends PackageServiceProvider
 {
     protected function definition(): Package
     {
-        return Package::make('keen', __NAMESPACE__)->label('Keen')->server(KeenServer::class);
+        return Package::make('keen', __NAMESPACE__)
+            ->label('Keen')
+            ->server(KeenServer::class)
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('mcp', config: 'mcp.web.enabled', default: true)
+            ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true);
     }
 
     public function register(): void

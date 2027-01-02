@@ -19,7 +19,11 @@ final class ShopServiceProvider extends PackageServiceProvider
 {
     protected function definition(): Package
     {
-        return Package::make('shop', __NAMESPACE__)->label('Shop')->server(ShopServer::class);
+        return Package::make('shop', __NAMESPACE__)
+            ->label('Shop')
+            ->server(ShopServer::class)
+            ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
+            ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true);
     }
 
     public function register(): void
