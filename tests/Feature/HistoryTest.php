@@ -108,6 +108,19 @@ describe('Keen::audits()', function (): void {
         expect(Keen::audits('shop'))->toBeFalse();
     });
 
+    it('answers mayAudit() from the config without Pennant', function (): void {
+        expect(Keen::mayAudit('shop'))->toBeTrue();
+
+        config()->set('shop.audit.enabled', false);
+
+        expect(Keen::mayAudit('shop'))->toBeFalse();
+
+        app(PackageRegistry::class)->get('shop')->feature('keen', config: 'audit.enabled', default: true, everyone: true);
+
+        expect(Keen::mayAudit('shop'))->toBeFalse()
+            ->and(Keen::audits('shop'))->toBeFalse();
+    });
+
     it('throws for a key no package registered', function (): void {
         Keen::audits('ghost');
     })->throws(UnknownPackageException::class);

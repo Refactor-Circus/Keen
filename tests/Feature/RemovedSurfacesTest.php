@@ -114,6 +114,7 @@ it('has no ui or atrium config, and keeps every other key', function (): void {
         ->and(config('keen.atrium'))->toBeNull()
         ->and(array_keys((array) config('keen')))->toBe([
             'enabled',
+            'failures',
             'retention_days',
             'redact',
             'ignore',
@@ -124,6 +125,7 @@ it('has no ui or atrium config, and keeps every other key', function (): void {
             'authorization',
             'abilities',
             'policies',
+            'spotlight',
             'cortex',
         ]);
 });

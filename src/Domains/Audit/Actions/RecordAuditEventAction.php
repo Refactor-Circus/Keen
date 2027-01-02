@@ -9,9 +9,11 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Keen\Domains\Audit\Data\RecordAuditEventData;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditEventRecordedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditEventRecordingActionEvent;
+use RefactorCircus\Keen\Domains\Audit\Events\AuditEventRecordingFailedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Domains\Audit\Services\AuditRecorder;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Record one of the application's own events, such as `invoice.paid`.
@@ -29,7 +31,13 @@ final class RecordAuditEventAction extends Action
     {
         AuditEventRecordingActionEvent::dispatch($data);
 
-        $entry = DB::transaction(fn (): AuditEntryModel => $this->perform($data, $actor, $subject, $scope, $source));
+        try {
+            $entry = DB::transaction(fn (): AuditEntryModel => $this->perform($data, $actor, $subject, $scope, $source));
+        } catch (Throwable $exception) {
+            AuditEventRecordingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         AuditEventRecordedActionEvent::dispatch($entry);
 

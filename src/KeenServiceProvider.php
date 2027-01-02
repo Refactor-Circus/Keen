@@ -20,7 +20,8 @@ class KeenServiceProvider extends PackageServiceProvider
             ->server(KeenServer::class)
             ->feature('api', config: 'routes.enabled', default: true)
             ->feature('mcp', config: 'mcp.web.enabled', default: true)
-            ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true);
+            ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true)
+            ->feature('spotlight', config: 'spotlight.enabled', default: true);
     }
 
     public function register(): void

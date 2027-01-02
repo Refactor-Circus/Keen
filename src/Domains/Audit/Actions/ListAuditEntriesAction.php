@@ -11,9 +11,11 @@ use Illuminate\Support\Carbon;
 use RefactorCircus\Keen\Domains\Audit\Data\ListAuditEntriesData;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditEntriesListedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditEntriesListingActionEvent;
+use RefactorCircus\Keen\Domains\Audit\Events\AuditEntriesListingFailedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Domains\Audit\Services\StoredKeys;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * The audit log, newest first, cursor paginated, filtered by
@@ -36,7 +38,13 @@ final class ListAuditEntriesAction extends Action
     {
         AuditEntriesListingActionEvent::dispatch($data);
 
-        $entries = $this->perform($data, $about);
+        try {
+            $entries = $this->perform($data, $about);
+        } catch (Throwable $exception) {
+            AuditEntriesListingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         AuditEntriesListedActionEvent::dispatch($data);
 

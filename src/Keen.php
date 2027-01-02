@@ -52,12 +52,37 @@ class Keen
 
     /**
      * Whether the package's actions are recorded and its history served: its
-     * `audit.enabled` config key (on unless set off) and the bound trail's
-     * `available()`. Neither touches the database.
+     * `keen` feature, which the package declares itself, and the bound
+     * trail's `available()`. The feature's Pennant flag decides; without
+     * Pennant, or for a package that declares no such feature, its
+     * `audit.enabled` config key does (on unless set off).
+     *
+     * Ask it while handling a request or an event, not while booting: a flag
+     * can change later and may be read from the database. Use `mayAudit()`
+     * there.
      */
     public function audits(Package|string $package): bool
     {
-        return $this->package($package)->flag('audit.enabled', true)
+        $package = $this->package($package);
+
+        return ($package->declares('keen') ? $package->active('keen') : $package->flag('audit.enabled', true))
+            && $this->container->make(AuditTrail::class)->available();
+    }
+
+    /**
+     * Whether to wire up what the package's audit needs once, such as the
+     * labels and redactions it gives `AuditHooks`: always while a Pennant
+     * flag decides, since it can turn the audit on at any time, otherwise as
+     * `audits()` answers. Never touches the database, so it is safe while
+     * the application boots.
+     */
+    public function mayAudit(Package|string $package): bool
+    {
+        $package = $this->package($package);
+
+        return ($package->declares('keen')
+            ? $this->container->make(Features::class)->registers($package->key.'.keen')
+            : $package->flag('audit.enabled', true))
             && $this->container->make(AuditTrail::class)->available();
     }
 

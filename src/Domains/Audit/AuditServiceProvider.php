@@ -15,6 +15,7 @@ use RefactorCircus\Keen\Domains\Audit\Console\Commands\VerifyAuditCommand;
 use RefactorCircus\Keen\Domains\Audit\Services\AuditLog;
 use RefactorCircus\Keen\Domains\Audit\Services\AuditRecorder;
 use RefactorCircus\Keen\Domains\Audit\Services\KeenAuditTrail;
+use RefactorCircus\Keystone\Contracts\ActionFailedEvent;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Keystone\Support\ServiceProvider;
@@ -67,5 +68,6 @@ class AuditServiceProvider extends ServiceProvider
 
         $events->listen(ActionStartingEvent::class, fn (ActionStartingEvent $event) => $this->app->make(AuditRecorder::class)->starting($event));
         $events->listen(ActionFinishedEvent::class, fn (ActionFinishedEvent $event) => $this->app->make(AuditRecorder::class)->finished($event));
+        $events->listen(ActionFailedEvent::class, fn (ActionFailedEvent $event) => $this->app->make(AuditRecorder::class)->failed($event));
     }
 }
