@@ -370,6 +370,19 @@ Entries are appended in chunks of 500 (`AuditLog::appendMany()`: one chain lock 
 | `keen:prune {--days=}` | Deletes entries older than `keen.retention_days` |
 | `keen:import-roster` | Copies Roster's pre-Keen audit log into Keen |
 
+## Features
+
+Each of these can be turned on and off. With [Laravel Pennant](https://laravel.com/docs/pennant) installed the flag decides, for everyone or for one user, and the config switch is only its starting value: once Pennant has stored a flag, change the flag and not the config. Without Pennant the config switch decides.
+
+| Flag | Config switch in `config/keen.php` | Default | What it covers |
+|---|---|---|---|
+| `keen.api` | `routes.enabled` | on | The JSON API |
+| `keen.mcp` | `mcp.web.enabled` | on | The web MCP server |
+
+`Feature::for(null)->activate('keen.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('keen.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it.
+
+Every package that serves its own history has two more, `{key}.history.api` (`{key}.keen.history.routes`) and `{key}.history.mcp` (`{key}.keen.history.mcp`), both off unless the package turns them on. A package adds nothing for them. `keen.history.enabled` stays a config switch above both: off, no history is served whatever the flags say. So do `keen.authorization.enabled` and every package's `audit.enabled`: a flag must not be able to stop the audit log.
+
 ## Testing
 
 ```bash

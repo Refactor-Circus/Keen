@@ -20,7 +20,7 @@
     ],
     "require": {
         "php": "^8.5",
-        "refactor-circus/keystone": "^4.0",
+        "refactor-circus/keystone": "^4.1",
         "laravel/framework": "^13.46",
         "laravel/passport": "^13.12"
     },
@@ -29,6 +29,7 @@
         "larastan/larastan": "^3.13",
         "laravel/mcp": "^1.3",
         "laravel/pao": "^1.1.5",
+        "laravel/pennant": "^1.26",
         "laravel/pint": "^1.32.1, !=1.32.2",
         "orchestra/testbench": "^11.3",
         "pestphp/pest": "^5.3.4",

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Facade;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Keen\Mcp\KeenServer;
+use RefactorCircus\Keen\Tests\PennantTestCase;
 use RefactorCircus\Keen\Tests\RenamedTablesTestCase;
 use RefactorCircus\Keen\Tests\TestCase;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
@@ -18,6 +19,7 @@ use RefactorCircus\Keystone\Testing\Parity;
 // Unit tests are plain PHP: no TestCase, no framework boot.
 uses()->group('unit')->in('Unit');
 uses(TestCase::class)->in('Feature');
+uses(PennantTestCase::class)->in('Pennant');
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
 
 /**

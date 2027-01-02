@@ -6,7 +6,6 @@ namespace RefactorCircus\Keen;
 
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Router;
@@ -16,6 +15,8 @@ use RefactorCircus\Keen\Audit\HistoryRules;
 use RefactorCircus\Keen\Domains\Audit\Data\PendingAuditEntry;
 use RefactorCircus\Keen\Domains\Audit\Http\Controllers\HistoryController;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
+use RefactorCircus\Keen\Support\HistoryFeatures;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Mcp\Tool;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
@@ -100,9 +101,11 @@ class Keen
 
     /**
      * Whether the package serves its history on the surface, `routes` or
-     * `mcp`: only while the host's `keen.history.enabled` is on and the
-     * package's own `{key}.keen.history.{surface}` config key is exactly
-     * `true`. An absent flag, or any value but the boolean `true`, is off.
+     * `mcp`, to the signed-in user: only while the host's
+     * `keen.history.enabled` is on and so is the package's `history.api` or
+     * `history.mcp` feature. Its Pennant flag decides; without Pennant, its
+     * `{key}.keen.history.{surface}` config key does, which must be exactly
+     * `true`: absent, or any other value, is off.
      * `historyRoutes()` and `historyTools()` ask it; packages rarely need to.
      * Any surface but `routes` or `mcp` throws.
      */
@@ -114,8 +117,9 @@ class Keen
 
         $package = $this->package($package);
 
-        return $this->packages->get('keen')->flag('history.enabled', true)
-            && $this->container->make(Repository::class)->get($package->configKey('keen.history.'.$surface)) === true;
+        HistoryFeatures::declare($package);
+
+        return $this->historyAllowed() && $package->active($surface === 'routes' ? 'history.api' : 'history.mcp');
     }
 
     /**
@@ -123,9 +127,10 @@ class Keen
      * `history.index`, in the route group it is called from: call it inside
      * the package's own API group (its routes file, loaded with
      * `loadApiRoutesFrom()`), so the route is `{key}.history.index` under the
-     * package's prefix and behind its middleware. Registers nothing unless
-     * `servesHistory($package, 'routes')`; read when the routes load, so
-     * `route:cache` freezes it.
+     * package's prefix and behind its middleware. With Pennant the route
+     * answers 404 while the package's `history.api` flag is off; without it
+     * nothing is registered unless `servesHistory($package, 'routes')`, read
+     * when the routes load, so `route:cache` freezes it.
      *
      *     Keen::historyRoutes('billing');
      */
@@ -133,13 +138,19 @@ class Keen
     {
         $package = $this->package($package);
 
-        if (! $this->servesHistory($package, 'routes')) {
+        HistoryFeatures::declare($package);
+
+        $features = $this->container->make(Features::class);
+        $feature = $package->key.'.history.api';
+
+        if (! $this->historyAllowed() || ! $features->registers($feature)) {
             return;
         }
 
         $this->container->make(Router::class)
             ->get('history', HistoryController::class)
             ->name('history.index')
+            ->middleware($features->guard([], [$feature]))
             ->defaults('package', $package->key);
     }
 
@@ -163,6 +174,14 @@ class Keen
         $package = $this->package($package);
 
         return $this->servesHistory($package, 'mcp') && $this->audits($package) ? [new ListHistoryTool($package)] : [];
+    }
+
+    /**
+     * The host's kill switch, a config switch whatever the flags say.
+     */
+    private function historyAllowed(): bool
+    {
+        return $this->packages->get('keen')->flag('history.enabled', true);
     }
 
     private function package(Package|string $package): Package

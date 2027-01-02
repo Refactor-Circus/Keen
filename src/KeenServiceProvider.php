@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keen;
 
+use Illuminate\Contracts\Config\Repository;
 use RefactorCircus\Keen\Domains\DomainServiceProvider;
 use RefactorCircus\Keen\Mcp\KeenServer;
 use RefactorCircus\Keen\Support\Authorization\KeenAbilities;
+use RefactorCircus\Keen\Support\HistoryFeatures;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Packages\Package;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
 class KeenServiceProvider extends PackageServiceProvider
@@ -36,6 +39,14 @@ class KeenServiceProvider extends PackageServiceProvider
         $this->registerPolicies();
         $this->registerNotFoundResponses();
         $this->registerMcpServer();
+
+        // So the flags of a package that serves its history are defined, and
+        // listed, before anyone asks for it.
+        $this->app->make(PackageRegistry::class)->each(function (Package $package): void {
+            if ($this->app->make(Repository::class)->has($package->configKey('keen.history'))) {
+                HistoryFeatures::declare($package);
+            }
+        });
 
         if (! $this->app->runningInConsole()) {
             return;
