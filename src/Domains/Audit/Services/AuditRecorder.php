@@ -60,6 +60,14 @@ final class AuditRecorder
      */
     private array $startedBy = [];
 
+    /**
+     * How many actions of each package started while it was audited and have
+     * not ended yet, by package key.
+     *
+     * @var array<string, int>
+     */
+    private array $open = [];
+
     public function __construct(
         private readonly Snapshots $snapshotter,
         private readonly Labels $labels,
@@ -73,8 +81,14 @@ final class AuditRecorder
 
     public function starting(ActionStartingEvent $event): void
     {
-        if ($this->ignores($event)) {
+        if ($this->ignores($event) || ! $this->audits($event)) {
             return;
+        }
+
+        $package = $this->packages->for($event)?->key;
+
+        if ($package !== null) {
+            $this->open[$package] = ($this->open[$package] ?? 0) + 1;
         }
 
         $subject = $this->subject($event, $this->models($event));
@@ -102,7 +116,7 @@ final class AuditRecorder
      */
     public function failed(ActionFailedEvent $event): void
     {
-        if ($this->ignores($event)) {
+        if ($this->ignores($event) || ! $this->closes($event)) {
             return;
         }
 
@@ -135,7 +149,7 @@ final class AuditRecorder
 
     public function finished(ActionFinishedEvent $event): void
     {
-        if ($this->ignores($event)) {
+        if ($this->ignores($event) || ! $this->closes($event)) {
             return;
         }
 
@@ -276,10 +290,38 @@ final class AuditRecorder
             }
         }
 
-        // A package whose auditing is off (its `keen` feature, or
-        // `{key}.audit.enabled`), or a trail that is not available. Asked
-        // last, since a flag may take a query.
-        return $package !== null && ! $this->keen->audits($package);
+        return false;
+    }
+
+    /**
+     * Whether the event's package is audited: its `keen` feature, or
+     * `{key}.audit.enabled`, is on and the trail is available. Asked after
+     * `ignores()`, since a flag may take a query.
+     */
+    private function audits(object $event): bool
+    {
+        $package = $this->packages->for($event);
+
+        return $package === null || $this->keen->audits($package);
+    }
+
+    /**
+     * Whether to record the end of an action: when its package is audited,
+     * or was when the action started. So the change that turns a package's
+     * own auditing off is still recorded.
+     */
+    private function closes(object $event): bool
+    {
+        $package = $this->packages->for($event)?->key;
+        $open = $package === null ? 0 : ($this->open[$package] ?? 0);
+
+        if ($open > 0) {
+            $this->open[$package] = $open - 1;
+
+            return true;
+        }
+
+        return $this->audits($event);
     }
 
     /**

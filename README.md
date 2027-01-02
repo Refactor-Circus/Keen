@@ -403,7 +403,7 @@ Its auditing is the `keen` feature, declared the same way with `audit.enabled` a
     ->feature('keen', config: 'audit.enabled', default: true, everyone: true)
 ```
 
-A flag can stop a package's audit trail, so decide who may change it, and keep an eye on `keen` flags that are off.
+A flag can stop a package's audit trail, so decide who may change it. An action that was under way when its package's flag went off is still recorded.
 
 Keen defines no flag for another package. It asks these three when they are declared, and reads `{key}.keen.history.routes`, `{key}.keen.history.mcp` and `{key}.audit.enabled` from the config when they are not. `keen.history.enabled` stays a config switch above both: off, no history is served whatever the flags say. So do `keen.authorization.enabled` and `keen.enabled`, which turns all recording off.
 

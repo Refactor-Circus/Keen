@@ -10,6 +10,8 @@ use RefactorCircus\Keen\Audit\NullAuditTrail;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events\ProductCreatedActionEvent;
+use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events\ProductUpdatedActionEvent;
+use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Events\ProductUpdatingActionEvent;
 use RefactorCircus\Keen\Tests\Fixtures\Shop\Domains\Product\Models\ProductModel;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
@@ -45,6 +47,21 @@ it('records the package only while its flag is on', function (): void {
 
     Feature::for(null)->activate('shop.keen');
     ProductCreatedActionEvent::dispatch(ProductModel::query()->create(['name' => 'Cog']));
+
+    expect(AuditEntryModel::query()->count())->toBe(1);
+});
+
+it('still records the action that turns the audit off', function (): void {
+    $product = ProductModel::query()->create(['name' => 'Cog']);
+
+    ProductUpdatingActionEvent::dispatch($product, []);
+    Feature::for(null)->deactivate('shop.keen');
+    ProductUpdatedActionEvent::dispatch($product);
+
+    expect(AuditEntryModel::query()->count())->toBe(1);
+
+    ProductUpdatingActionEvent::dispatch($product, []);
+    ProductUpdatedActionEvent::dispatch($product);
 
     expect(AuditEntryModel::query()->count())->toBe(1);
 });
