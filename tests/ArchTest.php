@@ -115,8 +115,8 @@ arch('every action is reachable from the HTTP API and MCP')
     ->expect(fn (): array => parityGaps())
     ->toBeEmpty();
 
-arch('every action dispatches a starting and a finished event')
-    ->expect(fn (): array => Arch::actionEventGaps(KEEN_DOMAINS.'/*/Actions/*.php'))
+arch('every action dispatches a starting, a finished and a failed event')
+    ->expect(fn (): array => Arch::actionEventGaps(KEEN_DOMAINS.'/*/Actions/*.php', failed: true))
     ->toBeEmpty();
 
 arch('actions write inside a transaction')

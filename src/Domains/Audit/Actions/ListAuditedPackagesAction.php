@@ -8,10 +8,12 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use RefactorCircus\Keen\Audit\History;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListingActionEvent;
+use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListingFailedActionEvent;
 use RefactorCircus\Keen\Keen;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Throwable;
 
 /**
  * The installed packages whose history the viewer may read: each one Keen
@@ -30,7 +32,13 @@ final class ListAuditedPackagesAction extends Action
     {
         AuditedPackagesListingActionEvent::dispatch();
 
-        $packages = $this->perform($viewer);
+        try {
+            $packages = $this->perform($viewer);
+        } catch (Throwable $exception) {
+            AuditedPackagesListingFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         AuditedPackagesListedActionEvent::dispatch(array_map(fn (Package $package): string => $package->key, $packages));
 

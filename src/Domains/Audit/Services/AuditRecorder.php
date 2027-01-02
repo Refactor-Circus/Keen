@@ -13,6 +13,7 @@ use RefactorCircus\Keen\Audit\Contracts\Auditable;
 use RefactorCircus\Keen\Contracts\UnauditedActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Keen;
+use RefactorCircus\Keystone\Contracts\ActionFailedEvent;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Keystone\Contracts\ReadActionEvent;
@@ -28,7 +29,8 @@ use stdClass;
  * The starting event snapshots the model the action is about to touch; the
  * finished event diffs it against its new state and appends the entry. Reads
  * (`*Listed`, `*Shown`) and per-row steps (`UnauditedActionEvent`) are not
- * recorded.
+ * recorded. A failed event drops the snapshot, and is recorded only while
+ * `keen.failures` is on.
  *
  * The entry's source is the package that owns the event class. Its subject is
  * the one the event names through `Auditable`, else the one a package's
@@ -42,14 +44,21 @@ final class AuditRecorder
     private const array READ_VERBS = ['Listed', 'Shown', 'Listing', 'Showing'];
 
     /**
-     * The most snapshots kept at once. An action that fails never finishes,
-     * so its snapshot is never taken back; in a long-running command the
-     * oldest go first rather than piling up.
+     * The most snapshots kept at once. One whose action announces neither
+     * its finish nor its failure is never taken back; in a long-running
+     * command the oldest go first rather than piling up.
      */
     public const int MAX_SNAPSHOTS = 1000;
 
     /** @var array<string, array<string, mixed>> */
     private array $snapshots = [];
+
+    /**
+     * The starting event each snapshot was taken for, by the same key.
+     *
+     * @var array<string, class-string>
+     */
+    private array $startedBy = [];
 
     public function __construct(
         private readonly Snapshots $snapshotter,
@@ -77,10 +86,51 @@ final class AuditRecorder
         }
 
         if (count($this->snapshots) >= self::MAX_SNAPSHOTS) {
-            unset($this->snapshots[array_key_first($this->snapshots)]);
+            $this->forget(array_key_first($this->snapshots));
         }
 
         $this->snapshots[$this->key($subject)] = $this->snapshotter->of($subject->fresh() ?? $subject);
+        $this->startedBy[$this->key($subject)] = $event::class;
+    }
+
+    /**
+     * Forget what the action was about to change and, while `keen.failures`
+     * is on, record that it failed: `product.updating_failed`, with the
+     * exception's class. Never its message, nor the event's other values,
+     * which a finished event would not have carried: either may hold input
+     * nobody chose to keep.
+     */
+    public function failed(ActionFailedEvent $event): void
+    {
+        if ($this->ignores($event)) {
+            return;
+        }
+
+        $models = $this->models($event);
+        $subject = $this->subject($event, $models);
+
+        // An inner action on the same record may fail while the outer one
+        // carries on; only the action that took the snapshot drops it.
+        if ($subject !== null && ($this->startedBy[$this->key($subject)] ?? null) === $this->startingClass($event)) {
+            $this->forget($this->key($subject));
+        }
+
+        if ($this->config->get('keen.failures') !== true) {
+            return;
+        }
+
+        $this->write(
+            source: $this->packages->for($event)->key ?? AuditEntryModel::SOURCE_APP,
+            action: $this->failedAction($event),
+            subject: $subject,
+            context: [
+                ...$this->related($models, $subject),
+                ...($event instanceof Auditable ? $event->auditContext() : []),
+                'exception' => $event->exception::class,
+            ],
+            scope: $this->hooks->scopeFor($event, $models, $subject),
+            event: $event,
+        );
     }
 
     public function finished(ActionFinishedEvent $event): void
@@ -187,7 +237,7 @@ final class AuditRecorder
     {
         $key = $this->key($subject);
         $before = $this->snapshots[$key] ?? null;
-        unset($this->snapshots[$key]);
+        $this->forget($key);
 
         return match (true) {
             $verb === 'created' => $this->snapshotter->diff([], $this->snapshotter->of($subject)),
@@ -227,7 +277,7 @@ final class AuditRecorder
         }
 
         foreach (self::READ_VERBS as $verb) {
-            if (str_ends_with(class_basename($event), $verb.'ActionEvent')) {
+            if (Str::endsWith(class_basename($event), [$verb.'ActionEvent', $verb.'FailedActionEvent'])) {
                 return true;
             }
         }
@@ -297,13 +347,56 @@ final class AuditRecorder
                     continue;
                 }
 
-                $context[$name] = ['type' => $value->getMorphClass(), 'id' => (string) $value->getKey(), 'label' => $this->labels->for($value)];
+                $context[$name] = $this->reference($value);
             } elseif (is_scalar($value) || is_array($value)) {
                 $context[$name] = $value;
             }
         }
 
         return $context;
+    }
+
+    /**
+     * The event's models other than its subject, by property name.
+     *
+     * @param  array<string, Model>  $models
+     * @return array<string, array{type: string, id: string, label: string|null}>
+     */
+    private function related(array $models, ?Model $subject): array
+    {
+        return array_map($this->reference(...), array_filter($models, fn (Model $model): bool => $subject === null || ! $model->is($subject)));
+    }
+
+    /**
+     * @return array{type: string, id: string, label: string|null}
+     */
+    private function reference(Model $model): array
+    {
+        return ['type' => $model->getMorphClass(), 'id' => (string) $model->getKey(), 'label' => $this->labels->for($model)];
+    }
+
+    /**
+     * `ProductUpdatingFailedActionEvent` => 'product.updating_failed'.
+     */
+    private function failedAction(ActionFailedEvent $event): string
+    {
+        $words = explode(' ', Str::headline(Str::beforeLast(Str::beforeLast(class_basename($event), 'ActionEvent'), 'Failed')));
+        $verb = strtolower((string) array_pop($words));
+
+        return Str::snake(implode('', $words)).'.'.$verb.'_failed';
+    }
+
+    /**
+     * The starting event a failed one belongs to, by the suite's naming.
+     */
+    private function startingClass(ActionFailedEvent $event): string
+    {
+        return Str::replaceLast('FailedActionEvent', 'ActionEvent', $event::class);
+    }
+
+    private function forget(string $key): void
+    {
+        unset($this->snapshots[$key], $this->startedBy[$key]);
     }
 
     private function key(Model $model): string

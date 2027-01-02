@@ -17,6 +17,11 @@ return [
     |
     | enabled:        Turn recording off without uninstalling Keen. Reading the
     |                 log keeps working.
+    | failures:       Also record actions that failed, such as
+    |                 `product.updating_failed`, with the exception's class
+    |                 and never its message (KEEN_RECORD_FAILURES). Off by
+    |                 default: every refused or invalid request to an action
+    |                 then adds an entry.
     | retention_days: `php artisan keen:prune` deletes entries older than this;
     |                 schedule it. Null keeps entries forever.
     | redact:         Extra field names never written to the log. A list entry
@@ -36,6 +41,8 @@ return [
     */
 
     'enabled' => true,
+
+    'failures' => filter_var(env('KEEN_RECORD_FAILURES', false), FILTER_VALIDATE_BOOLEAN),
 
     'retention_days' => 365,
 

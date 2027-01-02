@@ -6,6 +6,8 @@
 
 - Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `keen.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
 - A package may declare `history.api` and `history.mcp` features, and its history route and tool then follow its own flags. One that declares neither keeps its `{key}.keen.history.*` config switches. `Keen::servesHistory()` answers for the signed-in user.
+- Keen hears Keystone's `ActionFailedEvent`. A failed action's snapshot is dropped at once instead of waiting to be pushed out. With `keen.failures` on (`KEEN_RECORD_FAILURES`, off by default) the failure is recorded too, such as `product.updating_failed`, with the exception's class and never its message.
+- Keen's own actions fire failed events.
 
 ### Changed
 

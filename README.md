@@ -56,6 +56,12 @@ Schedule pruning if you keep a retention period (365 days by default):
 Schedule::command('keen:prune')->daily();
 ```
 
+### Failed actions
+
+An action that throws announces it with a failed event (Keystone's `ActionFailedEvent`). Keen leaves failures out of the log by default, since every refused or invalid call would add an entry. Set `keen.failures` (`KEEN_RECORD_FAILURES=true`) to record them, as `product.updating_failed` with the record, who tried, and the exception's class under `context.exception`. The exception's message and the action's input are never recorded.
+
+An entry written inside a transaction of the caller's own is rolled back with it.
+
 ## Recording your own events
 
 Package actions are recorded on their own. Record your application's events with the facade; they are stored with source `app`, so they can never pass for an entry a package made:
