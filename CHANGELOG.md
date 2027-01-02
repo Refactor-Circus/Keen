@@ -8,6 +8,9 @@
 - A package may declare `history.api` and `history.mcp` features, and its history route and tool then follow its own flags. One that declares neither keeps its `{key}.keen.history.*` config switches. `Keen::servesHistory()` answers for the signed-in user.
 - Keen hears Keystone's `ActionFailedEvent`. A failed action's snapshot is dropped at once instead of waiting to be pushed out. With `keen.failures` on (`KEEN_RECORD_FAILURES`, off by default) the failure is recorded too, such as `product.updating_failed`, with the exception's class and never its message.
 - Keen's own actions fire failed events.
+- A package may declare a `keen` feature, and its flag `{key}.keen` then decides whether Keen records the package and serves its history. One that declares none keeps its `{key}.audit.enabled` config switch.
+- `Keen::mayAudit($package)`, for service providers: whether to register a package's audit hooks. Always with Pennant, whose flag can turn the audit on later.
+- With Spotlight installed, reading the audit log is tracked for signed-in users (`keen.spotlight.events`), behind the `keen.spotlight` feature (`KEEN_SPOTLIGHT_ENABLED`, on by default).
 
 ### Changed
 

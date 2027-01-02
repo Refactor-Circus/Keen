@@ -1,6 +1,9 @@
 <?php
 
 declare(strict_types=1);
+use RefactorCircus\Keen\Domains\Audit\Events\AuditedPackagesListedActionEvent;
+use RefactorCircus\Keen\Domains\Audit\Events\AuditEntriesListedActionEvent;
+use RefactorCircus\Keen\Domains\Audit\Events\AuditEntryShownActionEvent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 use RefactorCircus\Keen\Domains\Audit\Policies\AuditEntryPolicy;
 
@@ -206,6 +209,35 @@ return [
 
     'policies' => [
         AuditEntryModel::class => AuditEntryPolicy::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Analytics
+    |--------------------------------------------------------------------------
+    |
+    | refactor-circus/spotlight, the suite's analytics, tracks these events
+    | for signed-in users when it is installed. Without it, nothing reads
+    | this section.
+    |
+    | enabled: On by default (KEEN_SPOTLIGHT_ENABLED). With Laravel Pennant
+    |          this is only the starting value of `keen.spotlight`.
+    | events:  The events to track, by class, and the name of each in your
+    |          analytics. Each stores the keys of its models and its enums,
+    |          numbers and booleans, never text. Remove a line to stop
+    |          tracking it, or add any other event of Keen's, such as a
+    |          failed one (`...FailedActionEvent`). `spotlight.events` in
+    |          Spotlight's own config wins over this list.
+    |
+    */
+
+    'spotlight' => [
+        'enabled' => filter_var(env('KEEN_SPOTLIGHT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'events' => [
+            AuditEntriesListedActionEvent::class => 'Audit Log Viewed',
+            AuditEntryShownActionEvent::class => 'Audit Entry Viewed',
+            AuditedPackagesListedActionEvent::class => 'Audited Packages Viewed',
+        ],
     ],
 
     /*

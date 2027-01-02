@@ -14,6 +14,7 @@ use RefactorCircus\Keystone\Packages\Package;
 /**
  * @method static PendingAuditEntry record(string $action)
  * @method static bool audits(Package|string $package)
+ * @method static bool mayAudit(Package|string $package)
  * @method static \RefactorCircus\Keen\Keen authorizeHistory(Package|string $package, Closure $rule)
  * @method static bool decidesHistory(Package|string $package)
  * @method static bool allowsHistory(Package|string $package, ?Authenticatable $user, Model|string|null $subject = null)

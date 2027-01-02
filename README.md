@@ -219,7 +219,7 @@ public function boot(): void
 
 The rule gets the signed-in user and the subject asked about: a model, its class once the model is gone, or null for the whole history. A later call replaces the package's rule, and the package need not be registered yet. `Keen::decidesHistory($package)` tells whether a package has a rule, and `Keen::allowsHistory($package, $user, $subject)` asks it (true without one).
 
-`Keen::audits($package)` (a `Package` or a registered key; an unknown key throws Keystone's `UnknownPackageException`) is true while the package's `{key}.audit.enabled` is on, the default, and the bound audit trail is available. It runs no query, so package code can check it on every request. Keen binds its own trail; to switch reading off, bind `RefactorCircus\Keen\Audit\NullAuditTrail` to `RefactorCircus\Keen\Audit\Contracts\AuditTrail`.
+`Keen::audits($package)` (a `Package` or a registered key; an unknown key throws Keystone's `UnknownPackageException`) is true while the package's `keen` feature is on (without Pennant its `{key}.audit.enabled`, on by default) and the bound audit trail is available. Ask it on every request. In a service provider ask `Keen::mayAudit($package)` instead: it runs no query, and with Pennant it is true even while the flag is off, so a package's labels and redactions are in place whenever the flag is turned on. Keen binds its own trail; to switch reading off, bind `RefactorCircus\Keen\Audit\NullAuditTrail` to `RefactorCircus\Keen\Audit\Contracts\AuditTrail`.
 
 ## OpenAPI and TypeScript client
 
@@ -385,6 +385,7 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 | `keen.api` | `routes.enabled` | on | The JSON API |
 | `keen.mcp` | `mcp.web.enabled` | on | The web MCP server |
 | `keen.cortex` | `cortex.enabled` | on | Offering the MCP server and its tools to agents, with Cortex installed. One value for everyone |
+| `keen.spotlight` | `spotlight.enabled` | on | Tracking who reads the audit log with Spotlight, when it is installed |
 
 `Feature::for(null)->activate('keen.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('keen.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it.
 
@@ -396,7 +397,17 @@ return Package::make('billing', __NAMESPACE__)
     ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true);
 ```
 
-Keen defines no flag for another package. It asks these two when they are declared, and reads `{key}.keen.history.routes` and `{key}.keen.history.mcp` from the config when they are not. `keen.history.enabled` stays a config switch above both: off, no history is served whatever the flags say. So do `keen.authorization.enabled` and every package's `audit.enabled`: a flag must not be able to stop the audit log.
+Its auditing is the `keen` feature, declared the same way with `audit.enabled` as its config switch. Turn off the flag `billing.keen` and Keen records nothing of that package's and serves none of its history, until it is turned on again. It has one value for everyone:
+
+```php
+    ->feature('keen', config: 'audit.enabled', default: true, everyone: true)
+```
+
+A flag can stop a package's audit trail, so decide who may change it, and keep an eye on `keen` flags that are off.
+
+Keen defines no flag for another package. It asks these three when they are declared, and reads `{key}.keen.history.routes`, `{key}.keen.history.mcp` and `{key}.audit.enabled` from the config when they are not. `keen.history.enabled` stays a config switch above both: off, no history is served whatever the flags say. So do `keen.authorization.enabled` and `keen.enabled`, which turns all recording off.
+
+With [Spotlight](https://github.com/Refactor-Circus/Spotlight) installed, the events named in `keen.spotlight.events` are tracked for signed-in users: reading the audit log, one entry, or the list of audited packages. Recording an entry is not among them, since the log already holds it. Keen does not require Spotlight.
 
 ## Testing
 

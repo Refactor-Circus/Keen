@@ -125,6 +125,7 @@ it('has no ui or atrium config, and keeps every other key', function (): void {
             'authorization',
             'abilities',
             'policies',
+            'spotlight',
             'cortex',
         ]);
 });

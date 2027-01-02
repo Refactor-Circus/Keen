@@ -259,12 +259,6 @@ final class AuditRecorder
             return true;
         }
 
-        // A package that turned its auditing off (`{key}.audit.enabled`), or
-        // a trail that is not available.
-        if ($package !== null && ! $this->keen->audits($package)) {
-            return true;
-        }
-
         /** @var array<int, string> $ignored */
         $ignored = (array) $this->config->get('keen.ignore', []);
 
@@ -282,7 +276,10 @@ final class AuditRecorder
             }
         }
 
-        return false;
+        // A package whose auditing is off (its `keen` feature, or
+        // `{key}.audit.enabled`), or a trail that is not available. Asked
+        // last, since a flag may take a query.
+        return $package !== null && ! $this->keen->audits($package);
     }
 
     /**
