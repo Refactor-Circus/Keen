@@ -6,9 +6,11 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Pennant\Feature;
 use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Features\Features;
+use RefactorCircus\Keystone\Packages\Package;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 it('defines the history flags of each package that serves its history', function (): void {
-    expect(Feature::defined())->toContain('keen.api', 'keen.mcp', 'billing.history.api', 'billing.history.mcp', 'shop.history.mcp')
+    expect(Feature::defined())->toContain('keen.cortex', 'keen.api', 'keen.mcp', 'billing.history.api', 'billing.history.mcp', 'shop.history.mcp')
         ->not->toContain('keen.history.api');
 });
 
@@ -43,3 +45,17 @@ it('keeps the host kill switch above the flags', function (): void {
     expect(Keen::servesHistory('shop', 'routes'))->toBeFalse()
         ->and(Keen::servesHistory('shop', 'mcp'))->toBeFalse();
 });
+
+it('leaves the config in charge of a package that declares no history feature', function (bool $served): void {
+    config()->set('ledger.keen.history', ['routes' => $served, 'mcp' => $served]);
+    app(PackageRegistry::class)->register(Package::make('ledger', 'Ledger'));
+    app(Features::class)->defineAll();
+
+    Route::name('ledger.')->group(fn () => Keen::historyRoutes('ledger'));
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(Feature::defined())->not->toContain('ledger.history.api', 'ledger.history.mcp')
+        ->and(Keen::servesHistory('ledger', 'routes'))->toBe($served)
+        ->and(Keen::servesHistory('ledger', 'mcp'))->toBe($served)
+        ->and(Route::has('ledger.history.index'))->toBe($served);
+})->with([true, false]);

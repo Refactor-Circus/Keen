@@ -378,10 +378,19 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 |---|---|---|---|
 | `keen.api` | `routes.enabled` | on | The JSON API |
 | `keen.mcp` | `mcp.web.enabled` | on | The web MCP server |
+| `keen.cortex` | `cortex.enabled` | on | Offering the MCP server and its tools to agents, with Cortex installed. One value for everyone |
 
 `Feature::for(null)->activate('keen.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('keen.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it.
 
-Every package that serves its own history has two more, `{key}.history.api` (`{key}.keen.history.routes`) and `{key}.history.mcp` (`{key}.keen.history.mcp`), both off unless the package turns them on. A package adds nothing for them. `keen.history.enabled` stays a config switch above both: off, no history is served whatever the flags say. So do `keen.authorization.enabled` and every package's `audit.enabled`: a flag must not be able to stop the audit log.
+A package that serves its own history holds the flags for it, and declares them on its own definition:
+
+```php
+return Package::make('billing', __NAMESPACE__)
+    ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
+    ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true);
+```
+
+Keen defines no flag for another package. It asks these two when they are declared, and reads `{key}.keen.history.routes` and `{key}.keen.history.mcp` from the config when they are not. `keen.history.enabled` stays a config switch above both: off, no history is served whatever the flags say. So do `keen.authorization.enabled` and every package's `audit.enabled`: a flag must not be able to stop the audit log.
 
 ## Testing
 

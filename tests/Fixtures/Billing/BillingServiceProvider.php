@@ -19,7 +19,10 @@ final class BillingServiceProvider extends PackageServiceProvider
 {
     protected function definition(): Package
     {
-        return Package::make('billing', __NAMESPACE__)->label('Billing');
+        return Package::make('billing', __NAMESPACE__)
+            ->label('Billing')
+            ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
+            ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true);
     }
 
     public function register(): void

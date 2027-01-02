@@ -5,7 +5,7 @@
 ### Added
 
 - Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `keen.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
-- `{key}.history.api` and `{key}.history.mcp`, a flag each for every package's history route and tool, with no change in the package. `Keen::servesHistory()` answers for the signed-in user.
+- A package may declare `history.api` and `history.mcp` features, and its history route and tool then follow its own flags. One that declares neither keeps its `{key}.keen.history.*` config switches. `Keen::servesHistory()` answers for the signed-in user.
 
 ### Changed
 

@@ -343,7 +343,7 @@ it('documents the kill switch and the package flags, and none of the removed swi
         ->toContain('{key}.keen.history.mcp')
         ->toContain('{key}.audit.enabled');
 
-    expect(str_replace(['{key}.keen.history.routes', '{key}.keen.history.mcp'], '', $readme))
+    expect(str_replace(['{key}.keen.history.routes', '{key}.keen.history.mcp', "config: 'keen.history.routes'", "config: 'keen.history.mcp'"], '', $readme))
         ->not->toContain('keen.history.routes')
         ->not->toContain('keen.history.mcp')
         ->not->toContain('keen.history.except');
